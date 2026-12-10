@@ -75,7 +75,6 @@ UI.objective = function () {
   else if (!built('quarry')) txt = "Ta carrière est en chantier. Quelques secondes de patience.";
   else if (!has('warehouse') && S.res.stone < costFor(B.warehouse, 1).stone) txt = "Récolte la pierre : touche la bulle au-dessus de la carrière.";
   else if (!has('warehouse')) txt = "Construis un entrepôt pour stocker plus de pierre.";
-  else if (!has('cannon')) txt = "Construis un canon contre le rempart pour défendre ton domaine.";
   else if (!has('barracks')) txt = "Construis une caserne pour loger ton armée.";
   else if (lvl < 2) txt = "Améliore l'hôtel de ville au niveau 2 : touche-le pour l'améliorer.";
   else {

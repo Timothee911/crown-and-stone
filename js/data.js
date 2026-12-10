@@ -29,7 +29,6 @@ const DUR = [0, 30, 120, 300, 600, 1200, 1800, 2700, 3600, 4500, 5400, 7200, 108
 const CATS = [
   { id: 'res', name: 'Ressources' },
   { id: 'sto', name: 'Stockage' },
-  { id: 'def', name: 'Défense' },
   { id: 'mil', name: 'Militaire' },
   { id: 'sup', name: 'Soutien' },
   { id: 'dec', name: 'Décoration' }
@@ -48,18 +47,12 @@ def({ id: 'quarry', name: 'Carrière', cat: 'res', size: 3, hdv: 1, c: 30, free:
   desc: "Les tailleurs de pierre extraient des blocs de la falaise. La pierre sert à presque tout bâtir." });
 def({ id: 'warehouse', name: 'Entrepôt', cat: 'sto', size: 3, hdv: 1, c: 40, store: ['stone', 'wood'], count: [[1, 1], [4, 2], [8, 3]],
   desc: "Augmente la quantité de pierre et de bois que tu peux garder en réserve." });
-def({ id: 'cannon', name: 'Canon', cat: 'def', size: 2, hdv: 1, c: 70, dmg: 45, range: 9, hp: 400,
-  count: [[1, 1], [3, 2], [5, 3], [7, 4], [9, 5], [11, 6]],
-  desc: "Un canon de bronze sur son affût. Il tire de lourds boulets de fer sur les assaillants." });
 def({ id: 'barracks', name: 'Caserne', cat: 'mil', size: 4, hdv: 1, c: 90, housing: true, count: [[1, 1], [5, 2], [9, 3]],
   desc: "Elle loge ton armée : elle fixe le nombre de troupes que tu peux garder. Elle n'entraîne personne." });
 
 def({ id: 'sawmill', name: 'Scierie', cat: 'res', size: 3, hdv: 2, c: 60, firstSet: ['stone'],
   prod: { res: 'wood', rate: 1.0 }, count: [[2, 1], [4, 2], [7, 3], [10, 4]],
   desc: "Les bûcherons abattent les arbres et la scie hydraulique les débite en planches." });
-def({ id: 'archer_tower', name: "Tour d'archers", cat: 'def', size: 2, hdv: 2, c: 80, dmg: 22, range: 11, hp: 320,
-  count: [[2, 1], [4, 2], [6, 3], [8, 4], [10, 5], [12, 6]],
-  desc: "Une tour de pierre où veillent des archers. Tir rapide et longue portée." });
 def({ id: 'academy', name: 'Académie de chevalerie', cat: 'mil', size: 4, hdv: 2, c: 100, trains: 'knight', count: [[2, 1], [8, 2]],
   desc: "On y forme les chevaliers à pied : armure de plaques, épée longue et bouclier." });
 def({ id: 'stable', name: 'Écurie', cat: 'mil', size: 4, hdv: 2, c: 100, trains: 'cavalry', count: [[2, 1], [8, 2]],
@@ -81,41 +74,24 @@ def({ id: 'treasury', name: 'Trésorerie', cat: 'sto', size: 3, hdv: 4, c: 130, 
 def({ id: 'siege', name: 'Atelier de siège', cat: 'mil', size: 4, hdv: 4, c: 160, trains: 'ballista', count: [[4, 1], [10, 2]],
   desc: "Charpentiers et forgerons y assemblent les balistes, d'énormes arbalètes sur roues." });
 
-def({ id: 'watchtower', name: 'Tour de guet', cat: 'def', size: 2, hdv: 5, c: 150, range: 16, hp: 300, count: [[5, 1], [8, 2], [11, 3]],
-  desc: "Haute et mince, elle porte un feu de guet visible de très loin. Elle étend ta vision." });
 def({ id: 'forge', name: 'Forge', cat: 'sup', size: 3, hdv: 5, c: 200, future: "L'amélioration des armes et armures arrivera dans une prochaine version.",
   desc: "Le forgeron bat le fer sur son enclume. Son atelier servira à améliorer l'équipement des troupes." });
 def({ id: 'infirmary', name: 'Infirmerie', cat: 'sup', size: 3, hdv: 6, c: 220, future: "Les soins arriveront avec le mode combat.",
   desc: "Les guérisseurs y soigneront les blessés après les batailles." });
-def({ id: 'ballista_tower', name: 'Baliste de défense', cat: 'def', size: 2, hdv: 6, c: 260, dmg: 85, range: 13, hp: 380,
-  count: [[6, 1], [8, 2], [10, 3], [12, 4]],
-  desc: "La même grosse arbalète que ton unité de siège, mais montée en haut d'une tour de pierre." });
 def({ id: 'banners', name: 'Étendards', cat: 'dec', size: 1, hdv: 6, c: 40, maxLevel: 1, count: [[6, 6]], decor: true,
   desc: "Deux mâts et des bannières aux couleurs du royaume." });
 def({ id: 'market', name: 'Marché', cat: 'sup', size: 4, hdv: 7, c: 300, future: "Les échanges de ressources arriveront dans une prochaine version.",
   desc: "Étals, tonneaux et marchands venus de tout le royaume." });
-def({ id: 'bombard', name: 'Bombarde', cat: 'def', size: 2, hdv: 7, c: 320, dmg: 120, range: 14, hp: 360,
-  count: [[7, 1], [9, 2], [11, 3]],
-  desc: "Un énorme mortier de fer qui lance ses pierres en cloche et fait des dégâts de zone." });
 def({ id: 'chapel', name: 'Chapelle', cat: 'sup', size: 3, hdv: 8, c: 380, count: [[8, 1]], future: "Les bénédictions arriveront dans une prochaine version.",
   desc: "Un petit sanctuaire de pierre avec son clocher, pour la paix de tes habitants." });
 def({ id: 'well', name: 'Puits', cat: 'sup', size: 2, hdv: 8, c: 150, count: [[8, 2], [11, 3]], future: "Simple ornement utile pour l'instant.",
   desc: "Un puits de pierre, avec sa poulie et son seau." });
 def({ id: 'fountain', name: 'Fontaine', cat: 'dec', size: 3, hdv: 8, c: 200, maxLevel: 1, count: [[8, 2]], decor: true,
   desc: "Une fontaine de pierre à deux vasques." });
-def({ id: 'trebuchet', name: 'Trébuchet', cat: 'def', size: 3, hdv: 9, c: 520, dmg: 200, range: 20, hp: 450,
-  count: [[9, 1], [12, 2]],
-  desc: "Un immense contrepoids et un bras de levier qui projette des blocs de pierre très loin. Lent mais terrible." });
 def({ id: 'garden', name: 'Jardin', cat: 'dec', size: 3, hdv: 9, c: 220, maxLevel: 1, count: [[9, 2]], decor: true,
   desc: "Haies taillées, rosiers et petits arbres." });
-def({ id: 'oil', name: 'Huile bouillante', cat: 'def', size: 2, hdv: 10, c: 450, dmg: 150, range: 5, hp: 350,
-  count: [[10, 1], [12, 2]],
-  desc: "Un chaudron d'huile sur son foyer, prêt à être versé sur ceux qui s'approchent des murs." });
 def({ id: 'statue', name: 'Statue du roi', cat: 'dec', size: 2, hdv: 10, c: 400, maxLevel: 1, count: [[10, 1]], decor: true,
   desc: "Un chevalier de pierre veille sur le domaine." });
-def({ id: 'spikes', name: 'Pièges à pieux', cat: 'def', size: 2, hdv: 11, c: 400, dmg: 110, range: 2, hp: 200,
-  count: [[11, 3], [12, 5]],
-  desc: "Une fosse hérissée de pieux, à moitié cachée sous des planches." });
 
 // Pseudo-définitions pour les remparts et la porte
 const SPECIAL = {

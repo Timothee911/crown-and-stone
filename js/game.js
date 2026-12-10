@@ -253,7 +253,7 @@ function save() {
 function loadSave(data) {
   try {
     const raw = data && data.v ? data : JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-    if (raw && raw.v === 1 && raw.blds && raw.blds.some(b => b.type === 'townhall')) return raw;
+    if (raw && raw.v === 1 && raw.blds && raw.blds.some(b => b.type === 'townhall')) { raw.blds = raw.blds.filter(b => B[b.type]); return raw; }
   } catch (e) { }
   return null;
 }

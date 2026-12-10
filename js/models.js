@@ -110,26 +110,50 @@ BUILD.townhall = (g, L, t) => {
 };
 
 /* ---------------- RESSOURCES ---------------- */
+function goldShine() { return MATS.goldShine || (MATS.goldShine = new THREE.MeshStandardMaterial({ color: lin(0xffc83a), metalness: .35, roughness: .28, emissive: lin(0x8a5c00), emissiveIntensity: .55 })); }
+// rangées de blocs arrondis formant une falaise en gradins
+function cliffRows(Bk, R, rows, C, depth) {
+  for (const [z, h, x0, x1] of rows) {
+    let x = x0;
+    while (x < x1 - .12) {
+      const w = Math.min(.48 + R() * .36, x1 - x); let y = 0;
+      while (y < h - .06) { const bh = Math.min(.38 + R() * .22, h - y); Bk.add(x + w / 2, y, z + (R() - .5) * .07, (R() - .5) * .08, w - .04, bh - .035, depth, C[Math.floor(R() * C.length)]); y += bh; }
+      x += w;
+    }
+  }
+}
 BUILD.quarry = (g, L, t) => {
   pad(g, 3, 'dirt');
-  const R = rng(5);
-  for (let i = 0; i < 7; i++) {
-    const o = pr(new THREE.Mesh(new THREE.DodecahedronGeometry(.55 + R() * .45, 0), mat('rock')));
-    o.position.set(-.9 + R() * 1.8, .5 + R() * .5, -1.0 + R() * .5); o.scale.set(1, 1.5 + R() * .8, 1); o.rotation.set(R(), R() * 3, R()); g.add(o);
-  }
-  rockPile(g, 6, 1.0, -.6, .5, 8, 'rock', .1);
-  // blocs taillés
-  for (let k = 0; k < 3 + t; k++) bx(g, .5, .26, .36, 'stone', .65 + (k % 2) * .54 - (k > 3 ? .3 : 0), .05 + Math.floor(k / 2) * .26, .65 + (k % 2) * .08, k * .1);
-  // grue
-  pole(g, 1.15, 0, -.35, 1.9, .1); beam(g, [1.15, 1.9, -.35], [.2, 1.65, .0], .07, 'woodDark'); beam(g, [1.15, .7, -.35], [.7, 1.75, -.15], .05, 'woodDark');
-  cy(g, .012, .012, .8, 'cloth', .22, .85, 0, 4); bx(g, .3, .26, .3, 'stone', .22, .6, 0);
-  // wagonnet
-  const c = group(g, -.7, 0, .85, .3);
-  bx(c, .6, .22, .4, 'wood', 0, .12, 0);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const w = cy(c, .11, .11, .05, 'iron', sx * .26, .11, sz * .22, 10); w.rotation.x = Math.PI / 2; w.position.y = .11; }
-  rockPile(group(c, 0, .22, 0), 4, .35, 0, 0, 2, 'rock', .05);
-  if (t >= 2) banner(g, 'red', -1.35, 1.7, .6, .35, .75);
-  if (t >= 2) pole(g, -1.35, 0, .6, 1.8, .06);
+  const R = rng(7), Bk = new Blocks();
+  const C = [0x56637a, 0x616f86, 0x6b7990, 0x76849a, 0x5d6b82];
+  // falaise taillée en trois gradins
+  cliffRows(Bk, R, [[-1.18, 1.75, -1.46, 1.46], [-.6, 1.12, -1.46, .62], [-.03, .52, -1.46, -.3]], C, .6);
+  // blocs à moitié extraits posés sur les gradins
+  Bk.add(.2, 1.12, -.66, .25, .55, .32, .38, 0x8e9aad); Bk.add(-.95, .52, -.1, -.2, .5, .3, .36, 0x8e9aad); Bk.add(-.4, 1.75, -1.2, .1, .6, .3, .4, 0x8e9aad);
+  // éclats au pied
+  for (let i = 0; i < 7; i++) Bk.add(-1.2 + R() * 2.4, 0, .45 + R() * .25 - (i < 3 ? .2 : 0), R() * 3, .14 + R() * .12, .1 + R() * .08, .14 + R() * .1, C[i % C.length]);
+  // palettes de pierres taillées (plus il monte, plus il y en a)
+  const pal = (x, z, layers) => {
+    bx(g, .9, .08, .72, 'wood', x, .02, z); for (const sz of [-1, 0, 1]) bx(g, .9, .06, .1, 'woodDark', x, .0, z + sz * .28);
+    for (let k = 0; k < layers; k++) for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) Bk.add(x - .21 + i * .42, .1 + k * .3, z - .17 + j * .34, 0, .4, .28, .32, k % 2 ? 0x9aa6b8 : 0x8b98ac);
+  };
+  pal(.85, .95, 1 + Math.min(2, t)); if (t >= 1) pal(-.15, 1.05, 1 + Math.min(1, t - 1));
+  Bk.build(g, flatMat('quarry'));
+  // grue à roue (treadwheel)
+  const cr = group(g, -1.12, 0, .78);
+  for (const s of [-1, 1]) { beam(cr, [s * .1, 0, -.4], [s * .1, 1.3, 0], .08, 'woodDark'); beam(cr, [s * .1, 0, .4], [s * .1, 1.3, 0], .08, 'woodDark'); }
+  bx(cr, .3, .08, .9, 'woodDark', 0, .0, 0);
+  const wh = group(cr, 0, .6, 0); wh.rotation.z = Math.PI / 2;
+  const ring = pr(new THREE.Mesh(new THREE.TorusGeometry(.48, .05, 8, 28), mat('wood'))); ring.rotation.y = Math.PI / 2; wh.add(ring);
+  for (let i = 0; i < 6; i++) { const sp_ = bx(wh, .04, .94, .04, 'woodDark', 0, -.61, 0); sp_.position.y = 0; sp_.rotation.x = i * Math.PI / 6; }
+  log(cr, .06, .5, 'woodDark', 0, .6, 0, 'x');
+  addAnim(g, (tt) => { wh.rotation.x = tt * .5; });
+  // flèche au-dessus de la falaise, corde et bloc levé
+  beam(g, [-1.12, 1.3, .78], [-.25, 2.2, -.45], .08, 'woodDark'); beam(g, [-1.12, .9, .78], [-.7, 1.8, .2], .05, 'woodDark');
+  cy(g, .012, .012, .5, 'cloth', -.25, 1.68, -.45, 4); bx(g, .4, .26, .3, mat('stone', 0x8e9aad), -.25, 1.43, -.45);
+  // outils
+  const pk = group(g, 1.3, 0, .3, -.5); beam(pk, [0, 0, 0], [0, .6, -.18], .035, 'wood'); bx(pk, .3, .04, .04, 'iron', 0, .6, -.18);
+  if (t >= 2) { pole(g, 1.35, 0, -.2, 1.9, .06); banner(g, 'blue', 1.35, 1.8, -.2, .35, .75); }
 };
 
 BUILD.sawmill = (g, L, t) => {
@@ -177,26 +201,40 @@ BUILD.farm = (g, L, t) => {
 
 BUILD.goldmine = (g, L, t) => {
   pad(g, 3, 'dirt');
-  const R = rng(15);
-  for (let i = 0; i < 9; i++) {
-    const o = pr(new THREE.Mesh(new THREE.DodecahedronGeometry(.6 + R() * .5, 0), mat('rock', 0xa09a8c)));
-    o.position.set(-1.1 + R() * 2.2, .4 + R() * .5, -1.0 + R() * .45); o.scale.set(1, 1.2 + R() * .9, 1); o.rotation.set(R(), R() * 3, R()); g.add(o);
-  }
+  const R = rng(21), Bk = new Blocks();
+  const C = [0x75644f, 0x85725c, 0x6a5a47, 0x917e67, 0x7c6a55];
+  // colline rocheuse, ouverte au centre pour l'entrée
+  cliffRows(Bk, R, [[-1.2, 1.9, -1.46, 1.46], [-.62, 1.3, -1.46, -.5], [-.62, 1.3, .5, 1.46], [-.04, .62, -1.46, -.78], [-.04, .62, .78, 1.46]], C, .6);
+  Bk.add(-.7, 1.9, -1.2, .3, .8, .42, .55, 0x917e67); Bk.add(.55, 1.9, -1.15, -.25, .9, .36, .5, 0x85725c); Bk.add(-.05, 2.3, -1.18, .1, .6, .3, .42, 0x75644f);
+  Bk.add(0, 1.3, -.62, 0, 1.08, .5, .62, 0x6a5a47); // linteau rocheux
+  Bk.build(g, flatMat('goldmine'));
+  // veines d'or incrustées
+  const GM = goldShine(); const vein = (x, y, z, r) => { const n = pr(new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), GM)); n.position.set(x, y, z); n.rotation.set(R() * 3, R() * 3, 0); g.add(n); return n; };
+  for (const [x, y, z] of [[-1.1, .9, -.3], [-.85, .35, .28], [1.05, 1.0, -.3], [.95, .3, .28], [-.4, 1.6, -.88], [.75, 1.55, -.88], [-1.25, 1.4, -.88], [1.25, .6, .28]]) for (let k = 0; k < 3; k++) vein(x + (R() - .5) * .22, y + (R() - .5) * .18, z, .05 + R() * .05);
   // entrée étayée
-  bx(g, 1.0, 1.0, .5, 'black', 0, .05, -.35);
-  pole(g, -.55, .05, -.1, 1.1, .12); pole(g, .55, .05, -.1, 1.1, .12); bx(g, 1.35, .14, .16, 'woodDark', 0, 1.1, -.1);
-  beam(g, [-.55, .75, -.1], [-.3, 1.1, -.1], .06, 'woodDark'); beam(g, [.55, .75, -.1], [.3, 1.1, -.1], .06, 'woodDark');
-  // rails
-  for (const s of [-1, 1]) bx(g, .04, .04, 1.6, 'iron', s * .18, .06, .75);
-  for (let i = 0; i < 6; i++) bx(g, .5, .03, .06, 'wood', 0, .04, .1 + i * .26);
-  const c = group(g, 0, 0, 1.15);
-  bx(c, .46, .26, .5, 'iron', 0, .12, 0);
-  for (let i = 0; i < 7; i++) sp(c, .09, 'goldOre', -.12 + (i % 3) * .12, .42, -.12 + Math.floor(i / 3) * .12, 1, .8, 1);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const w = cy(c, .07, .07, .04, 'iron', sx * .2, .08, sz * .18, 8); w.rotation.z = Math.PI / 2; }
-  // lanterne et pépites
-  pole(g, 1.0, 0, .3, 1.0, .06); bx(g, .3, .05, .05, 'woodDark', .88, .95, .3); flame(g, .78, .85, .3, .5);
-  for (let i = 0; i < 3 + t * 2; i++) { const n = pr(new THREE.Mesh(new THREE.DodecahedronGeometry(.08, 0), mat('goldOre'))); n.position.set(-1.0 + R() * .5, .1, .6 + R() * .7); g.add(n); }
-  if (t >= 2) for (let i = 0; i < 4; i++) bx(g, .24, .1, .16, 'gold', -1.1 + (i % 2) * .26, .05 + Math.floor(i / 2) * .1, 1.0);
+  bx(g, .9, 1.0, .5, 'black', 0, .02, -.75);
+  for (const s of [-1, 1]) { pole(g, s * .47, 0, -.34, 1.08, .13); beam(g, [s * .47, .78, -.34], [s * .25, 1.06, -.34], .06, 'woodDark'); }
+  bx(g, 1.18, .14, .18, 'woodDark', 0, 1.06, -.34);
+  for (const s of [-1, 1]) { bx(g, .12, .16, .12, 'iron', s * .64, .78, -.28); flame(g, s * .64, .8, -.28, .35); }
+  // rails et wagonnet rempli d'or
+  for (const s of [-1, 1]) bx(g, .04, .04, 2.0, 'iron', s * .19, .05, .45);
+  for (let i = 0; i < 7; i++) bx(g, .56, .03, .07, 'wood', 0, .035, -.5 + i * .3);
+  const c = group(g, 0, 0, .95);
+  bx(c, .56, .3, .62, 'woodDark', 0, .1, 0); bx(c, .6, .05, .66, 'iron', 0, .38, 0); bx(c, .6, .05, .66, 'iron', 0, .12, 0);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const w = cy(c, .09, .09, .05, 'iron', sx * .29, .09, sz * .2, 10); w.rotation.z = Math.PI / 2; w.position.y = .09; }
+  for (let i = 0; i < 14; i++) { const a = R() * 6.28, r = R() * .2; const n = pr(new THREE.Mesh(new THREE.DodecahedronGeometry(.08 + R() * .05, 0), GM)); n.position.set(Math.cos(a) * r, .42 + (.22 - r) * .7 + R() * .05, Math.sin(a) * r * 1.2); n.rotation.set(R() * 3, R() * 3, 0); c.add(n); }
+  // lingots empilés
+  const bars = 3 + Math.min(3, t * 2), lay = [[-1, 3], [-1.0, 2], [-1.0, 1]];
+  let k = 0; for (let r = 0; r < 3 && k < bars; r++) for (let i = 0; i < 3 - r && k < bars; i++, k++) {
+    const m = pr(new THREE.Mesh(boxG(.3, .12, .16), GM)); m.position.set(-1.05 + i * .32 + r * .16, .08 + r * .12, 1.05); g.add(m);
+  }
+  // treuil au sommet
+  if (t >= 1) { const hf = group(g, .55, 2.25, -1.05); for (const s of [-1, 1]) beam(hf, [s * .3, 0, 0], [0, .75, 0], .06, 'woodDark'); const pw = pr(new THREE.Mesh(new THREE.TorusGeometry(.18, .035, 6, 16), mat('wood'))); pw.position.y = .7; hf.add(pw); addAnim(g, (tt) => { pw.rotation.z = tt * 1.2; }); }
+  // scintillements
+  const sp_ = [];
+  for (let i = 0; i < 5; i++) { const o = new THREE.Mesh(new THREE.OctahedronGeometry(.06, 0), new THREE.MeshBasicMaterial({ color: 0xfff3b0 })); o.position.set((R() - .5) * 2.4, .4 + R() * 1.3, -.3 + R() * .2); o.userData.ph = R() * 6; g.add(o); sp_.push(o); }
+  addAnim(g, (tt) => { for (const o of sp_) { const k2 = Math.max(0, Math.sin(tt * 2.2 + o.userData.ph)); o.scale.setScalar(.2 + k2 * 1.1); o.rotation.y = tt * 2; } });
+  if (t >= 2) { pole(g, 1.3, 0, .7, 1.8, .06); banner(g, 'blue', 1.3, 1.7, .7, .35, .75); }
 };
 
 /* ---------------- STOCKAGE ---------------- */
