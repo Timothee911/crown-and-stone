@@ -555,14 +555,31 @@ W.previewDraw = function (yaw, w, h) {
   P.r.render(P.sc, P.cam);
 };
 const _thumbs = {};
+/* portrait d'une troupe (fond transparent, cadré en pied) */
+W.unitThumb = function (type, w, h) {
+  w = w || 200; h = h || 240; const k = 'unit:' + type + w + 'x' + h; if (_thumbs[k]) return _thumbs[k];
+  const P = W.previewInit(); const prevHolder = P.holder, prevGround = P.ground.visible;
+  if (prevHolder) P.sc.remove(prevHolder);
+  const u = makeUnit(type, { static: true }); const g = new THREE.Group(); g.add(u); P.sc.add(g);
+  const bb = new THREE.Box3().setFromObject(g), sz = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3());
+  P.ground.visible = false; P.r.setSize(w, h, false); P.cam.aspect = w / h; P.cam.updateProjectionMatrix();
+  const fitH = Math.max(sz.y * 1.04, Math.max(sz.x, sz.z) * .9 / P.cam.aspect);
+  const dist = fitH / 2 / Math.tan(THREE.MathUtils.degToRad(P.cam.fov / 2)) + Math.max(sz.x, sz.z) * .25;
+  const a = .55; P.cam.position.set(c.x + Math.sin(a) * dist, c.y + dist * .2, c.z + Math.cos(a) * dist); P.cam.lookAt(c.x, c.y - sz.y * .02, c.z);
+  P.r.render(P.sc, P.cam); const url = P.c.toDataURL('image/png');
+  P.sc.remove(g); P.ground.visible = prevGround; if (prevHolder) P.sc.add(prevHolder);
+  P.r.setSize(256, 256, false); P.cam.aspect = 1; P.cam.updateProjectionMatrix();
+  return _thumbs[k] = url;
+};
 W.thumbCached = function (type, level) { return _thumbs[type + level] || null; };
-W.thumb = function (type, level) {
-  const k = type + level; if (_thumbs[k]) return _thumbs[k];
-  const P = W.previewInit(); P.r.setSize(160, 160, false); P.cam.aspect = 1; P.cam.updateProjectionMatrix();
+W.thumb = function (type, level, size) {
+  size = size || 160;
+  const k = type + level + (size !== 160 ? '@' + size : ''); if (_thumbs[k]) return _thumbs[k];
+  const P = W.previewInit(); P.r.setSize(size, size, false); P.cam.aspect = 1; P.cam.updateProjectionMatrix();
   const d = B[type]; const m = buildModel(type, level);
   const h = new THREE.Group(); h.add(m);
   W.previewSet(h, d.size * 1.05, false);
-  W.previewDraw(.78, 160, 160);
+  W.previewDraw(.78, size, size);
   const url = P.c.toDataURL('image/png'); P.sc.remove(h); P.holder = null; _thumbs[k] = url;
   P.r.setSize(256, 256, false);
   return url;

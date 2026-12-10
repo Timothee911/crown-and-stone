@@ -282,3 +282,85 @@ button:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
 .vp-narrow .stab span { display: none; }
 .vp-narrow .stab { padding: 0 9px; }
 .vp-narrow .shop-wk span { display: none; }
+
+/* ===== Passage de niveau de l'hôtel de ville ===== */
+.panel.lvlup { max-width: 900px; height: auto; max-height: 100%; padding: 0; overflow: hidden; border: 2px solid #e9c46a; border-radius: 22px;
+  background: radial-gradient(120% 90% at 0% 50%, #22406f 0%, #14243c 45%, #0e1724 100%); box-shadow: 0 0 0 4px rgba(20,28,40,.8), 0 18px 60px rgba(0,0,0,.7), 0 0 60px rgba(233,196,106,.25); animation: luIn .45s cubic-bezier(.2,1.4,.4,1); }
+.panel.lvlup::before { display: none; }
+@keyframes luIn { from { transform: scale(.82); opacity: 0; } to { transform: none; opacity: 1; } }
+.lu { position: relative; display: flex; min-height: 0; max-height: 100%; }
+.lu-x { position: absolute; top: 10px; right: 10px; z-index: 3; }
+.lu-hero { position: relative; flex: 0 0 36%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 18px 10px 16px; overflow: hidden;
+  background: radial-gradient(circle at 50% 45%, #3d76c4 0%, #1f4b8f 42%, #142c55 100%); border-right: 2px solid rgba(233,196,106,.55); }
+.lu-rays { position: absolute; left: 50%; top: 45%; width: 520px; height: 520px; margin: -260px 0 0 -260px; opacity: .42;
+  background: repeating-conic-gradient(from 0deg, rgba(255,226,150,.55) 0 7deg, transparent 7deg 20deg); -webkit-mask: radial-gradient(circle, #000 18%, transparent 62%); mask: radial-gradient(circle, #000 18%, transparent 62%); animation: luSpin 24s linear infinite; }
+@keyframes luSpin { to { transform: rotate(360deg); } }
+.lu-glow { position: absolute; left: 50%; top: 45%; width: 220px; height: 220px; margin: -110px 0 0 -110px; border-radius: 50%; background: radial-gradient(circle, rgba(255,230,160,.55), transparent 65%); }
+.lu-th { position: relative; width: min(230px, 92%); aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 10px 14px rgba(0,0,0,.45)); animation: luPop .6s .1s cubic-bezier(.2,1.5,.4,1) both; }
+@keyframes luPop { from { transform: scale(.4) translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+.lu-ribbon { position: relative; margin-top: -18px; display: flex; align-items: center; gap: 8px; padding: 5px 26px 6px; color: #3a2508;
+  background: linear-gradient(#ffe7a0, #e9b949 55%, #c98d22); border: 2px solid #7a4f10; border-radius: 6px; box-shadow: 0 4px 0 #6b440c, 0 8px 16px rgba(0,0,0,.4);
+  clip-path: polygon(0 0, 100% 0, 94% 50%, 100% 100%, 0 100%, 6% 50%); animation: luPop .5s .35s cubic-bezier(.2,1.5,.4,1) both; }
+.lu-ribbon span { font: 400 15px/1 var(--f-display); letter-spacing: .04em; }
+.lu-ribbon b { font: 400 30px/1 var(--f-display); text-shadow: 0 1px 0 #fff3c4; }
+.lu-hname { position: relative; margin-top: 12px; font: 400 15px/1 var(--f-display); color: #f3e3b5; letter-spacing: .08em; text-shadow: 0 2px 4px rgba(0,0,0,.5); }
+.lu-main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 18px 20px 16px; min-height: 0; }
+.lu-kicker { font: 700 12px/1 var(--f-body); letter-spacing: .18em; text-transform: uppercase; color: #8fb8ee; }
+.lu-main h2 { margin: 6px 40px 2px 0; font: 400 26px/1.1 var(--f-display); color: #ffe39a; text-shadow: 0 2px 0 #6b440c, 0 4px 12px rgba(0,0,0,.5); }
+.lu-sub { margin: 0 0 10px; color: #c9d3de; font-size: 15px; }
+.lu-sub b { color: #fff; }
+.lu-scroll { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -6px; padding: 0 6px 4px; }
+.lu-sec { display: flex; align-items: center; gap: 10px; margin: 8px 0 8px; font: 400 14px/1 var(--f-display); color: #e9c46a; letter-spacing: .06em; }
+.lu-sec::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(233,196,106,.6), transparent); }
+.lu-sec i { order: 2; font-style: normal; font: 700 12px/1 var(--f-body); color: #14243c; background: #e9c46a; border-radius: 999px; padding: 3px 7px; }
+.lu-sec::after { order: 3; }
+.lu-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.lu-card { position: relative; width: 118px; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 6px 6px 8px; border-radius: 14px;
+  background: linear-gradient(#24364f, #1a2739); border: 1px solid #3a5272; box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 4px 10px rgba(0,0,0,.35);
+  animation: luPop .45s calc(.45s + var(--i) * .09s) cubic-bezier(.2,1.5,.4,1) both; }
+.lu-pic { width: 100%; aspect-ratio: 1.08; border-radius: 10px; overflow: hidden; display: grid; place-items: center; margin-bottom: 6px; }
+.lu-card.bld .lu-pic { background: radial-gradient(circle at 50% 38%, #8cc35c, #4d7f30 60%, #2f5220); }
+.lu-card.unit .lu-pic { background: radial-gradient(circle at 50% 30%, #f0d28a, #c9862f 45%, #7a3d1c); position: relative; }
+.lu-card.unit .lu-pic::before { content: ''; position: absolute; inset: 0; background: repeating-conic-gradient(from 0deg at 50% 35%, rgba(255,240,190,.28) 0 8deg, transparent 8deg 22deg); }
+.lu-card.unit .lu-pic::after { content: ''; position: absolute; left: 15%; right: 15%; bottom: 6%; height: 10%; border-radius: 50%; background: rgba(40,18,6,.35); }
+.lu-pic img { position: relative; z-index: 1; width: 100%; height: 100%; object-fit: contain; }
+.lu-card.unit .lu-pic img { width: 92%; height: 108%; object-fit: contain; object-position: 50% 100%; align-self: end; }
+.lu-card b { font: 400 14.5px/1.1 var(--f-display); color: #fff; }
+.lu-card small { margin-top: 2px; font-size: 12px; line-height: 1.15; color: #9fb2c8; }
+.lu-new { position: absolute; z-index: 2; top: -7px; left: 50%; transform: translateX(-50%); padding: 2px 8px; border-radius: 999px; font: 800 10px/1.2 var(--f-body); letter-spacing: .08em; text-transform: uppercase;
+  color: #fff; background: linear-gradient(#ff7a59, #d6402a); border: 1px solid #8a2412; box-shadow: 0 2px 4px rgba(0,0,0,.4); white-space: nowrap; }
+.lu-stats { display: flex; gap: 6px; margin-top: 5px; font: 700 11.5px/1 var(--f-body); }
+.lu-stats span { padding: 3px 6px; border-radius: 6px; background: rgba(0,0,0,.3); color: #ffd98a; }
+.lu-stats span:first-child { color: #ff9c8c; }
+.lu-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.lu-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px 3px 3px; border-radius: 999px; background: #1d2c40; border: 1px solid #3a5272; color: #e6edf5; font-size: 13.5px; font-weight: 600; }
+.lu-chip img { width: 28px; height: 28px; border-radius: 50%; background: radial-gradient(#8cc35c, #3f6b28); object-fit: contain; }
+.lu-go { position: relative; margin-top: 14px; width: min(230px, 92%); padding: 12px 20px; border-radius: 14px; border: 2px solid #7a4f10; cursor: pointer;
+  font: 400 19px/1 var(--f-display); color: #3a2508; letter-spacing: .04em; background: linear-gradient(#ffe7a0, #f0c04f 50%, #d39a2a); box-shadow: 0 4px 0 #6b440c, 0 8px 18px rgba(0,0,0,.4), inset 0 1px 0 #fff6d0; }
+.lu-go:active { transform: translateY(3px); box-shadow: 0 1px 0 #6b440c, 0 4px 10px rgba(0,0,0,.4); }
+.vp-short .lu-hero { flex-basis: 32%; padding: 10px 8px; }
+.vp-short .lu-th { width: min(150px, 80%); }
+.vp-short .lu-hname { margin-top: 8px; font-size: 13px; }
+.vp-short .lu-ribbon { margin-top: -12px; padding: 3px 22px 4px; }
+.vp-short .lu-ribbon b { font-size: 24px; }
+.vp-short .lu-main { padding: 12px 14px 10px; }
+.vp-short .lu-main h2 { font-size: 20px; margin-top: 3px; }
+.vp-short .lu-sub { font-size: 13.5px; margin-bottom: 4px; }
+.vp-short .lu-row { gap: 8px; }
+.vp-short .lu-card { width: 92px; padding: 5px 5px 6px; }
+.vp-short .lu-pic { aspect-ratio: 1.3; margin-bottom: 4px; }
+.vp-short .lu-card.unit .lu-pic { aspect-ratio: 1.05; }
+.vp-short .lu-card b { font-size: 12.5px; }
+.vp-short .lu-card.bld small { display: none; }
+.vp-short .lu-card.unit small { display: none; }
+.vp-short .lu-stats { margin-top: 3px; }
+.vp-short .lu-new { font-size: 9px; padding: 1px 6px; top: -6px; }
+.vp-short .lu-kicker { font-size: 10.5px; }
+.vp-short .lu-go { margin-top: 8px; padding: 10px 14px; font-size: 17px; }
+.vp-short .lu-sec { margin: 6px 0; }
+.lu-stats span { white-space: nowrap; }
+.vp-short .lu-card.unit .lu-pic { aspect-ratio: 1.2; }
+.vp-short .lu-stats { gap: 4px; }
+.vp-short .lu-stats span { padding: 2px 4px; font-size: 10.5px; }
+.vp-short .lu-sub { margin-bottom: 0; }
+.vp-short .lu-main { padding-top: 10px; }

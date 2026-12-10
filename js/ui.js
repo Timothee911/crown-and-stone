@@ -185,7 +185,7 @@ UI.tickSheet = function () {
 /* ---------------- fenêtres ---------------- */
 UI.setModal = function (title, html, id, extraHead) {
   $('#shop').hidden = true;
-  UI.open = id; const m = $('#modal'); m.hidden = false; $('#panel').classList.remove('small');
+  UI.open = id; const m = $('#modal'); m.hidden = false; $('#panel').classList.remove('small', 'lvlup');
   $('#panel').innerHTML = `<div class="p-head"><h2>${title}</h2><button class="xbtn" data-act="closeModal" aria-label="Fermer">${ico('x')}</button></div>${extraHead || ''}<div class="p-body" id="pbody">${html}</div>`;
   $('#dock').classList.add('hide'); $('#sheet').hidden = true; $('#objective').hidden = true;
 };
@@ -324,14 +324,34 @@ UI.renderWalls = function (first) {
 /* déblocage */
 UI.showUnlock = function (level) {
   const u = unlocksAt(level);
-  const cards = [...u.blds.map(d => `<div class="card"><span class="th"><img alt="" src="${W.thumb(d.id, 1)}"></span><b>${d.name}</b></div>`),
-    ...u.units.map(x => `<div class="card"><span class="th" style="background:radial-gradient(circle,#4a4e5e,#222530)"><svg class="ico" style="width:44%;height:44%;color:#d6ad4f"><use href="#i-sword"/></svg></span><b>${x.name}</b></div>`)].join('');
-  const counts = Object.values(B).filter(d => !d.fixed && d.hdv < level && (d.count || []).some(c => c[0] === level)).map(d => d.name);
-  const html = `<div class="celebrate"><div class="big">${level}</div><p>Ton hôtel de ville passe au niveau ${level}. Tes bâtiments peuvent maintenant monter jusqu'au niveau ${level}.</p></div>
-    ${cards ? `<div class="sec">Nouveautés</div><div class="ulist">${cards}</div>` : ''}
-    ${counts.length ? `<p class="sh-note" style="margin-top:12px">Tu peux aussi construire un exemplaire de plus : ${counts.join(', ')}.</p>` : ''}
-    <div class="row-btns"><button class="btn primary" data-act="closeModal" style="flex:1">Continuer</button></div>`;
-  UI.setModal('Hôtel de ville', html, 'unlock'); $('#panel').classList.add('small');
+  const more = Object.values(B).filter(d => !d.fixed && d.hdv < level && (d.count || []).some(c => c[0] === level));
+  let i = 0;
+  const bCard = d => `<div class="lu-card bld" style="--i:${i++}"><span class="lu-new">Nouveau</span><div class="lu-pic"><img alt="" src="${W.thumb(d.id, 1)}"></div><b>${d.name}</b><small>${roleOf(d).t}</small></div>`;
+  const uCard = x => `<div class="lu-card unit" style="--i:${i++}"><span class="lu-new">Nouveau</span><div class="lu-pic"><img alt="" src="${W.unitThumb(x.id)}"></div><b>${x.name}</b><small>${x.sub}</small>
+    <span class="lu-stats"><span title="Points de vie">❤ ${unitStat(x, 'hp', 1)}</span><span title="Dégâts">⚔ ${unitStat(x, 'dmg', 1)}</span></span></div>`;
+  const sec = (t, n) => `<div class="lu-sec"><span>${t}</span><i>${n}</i></div>`;
+  const html = `<div class="lu">
+    <button class="xbtn lu-x" data-act="closeModal" aria-label="Fermer">${ico('x')}</button>
+    <div class="lu-hero">
+      <div class="lu-rays"></div><div class="lu-glow"></div>
+      <img class="lu-th" alt="" src="${W.thumb('townhall', level, 320)}">
+      <div class="lu-ribbon"><span>Niveau</span><b>${level}</b></div>
+      <div class="lu-hname">Hôtel de ville</div>
+      <button class="lu-go" data-act="closeModal">Continuer</button>
+    </div>
+    <div class="lu-main">
+      <div class="lu-kicker">Amélioration terminée</div>
+      <h2>Ta ville passe au niveau ${level}&nbsp;!</h2>
+      <p class="lu-sub">Tes bâtiments peuvent maintenant monter jusqu'au <b>niveau ${level}</b>.</p>
+      <div class="lu-scroll">
+        ${u.blds.length ? sec('Nouveaux bâtiments', u.blds.length) + `<div class="lu-row">${u.blds.map(bCard).join('')}</div>` : ''}
+        ${u.units.length ? sec('Nouvelles troupes', u.units.length) + `<div class="lu-row">${u.units.map(uCard).join('')}</div>` : ''}
+        ${more.length ? sec('Et aussi', more.length) + `<div class="lu-chips">${more.map(d => `<span class="lu-chip"><img alt="" src="${W.thumb(d.id, 1)}">+1 ${d.name.toLowerCase()}</span>`).join('')}</div>` : ''}
+      </div>
+    </div>
+  </div>`;
+  UI.setModal('', html, 'unlock');
+  const pn = $('#panel'); pn.classList.add('lvlup'); pn.querySelector('.p-head').remove();
 };
 
 /* réglages */
