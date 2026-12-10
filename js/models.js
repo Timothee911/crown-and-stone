@@ -431,68 +431,203 @@ BUILD.barracks = (g, L, t) => {
   if (t >= 1) { cy(g, .38, .42, 2.2, 'stone', 1.7, .05, -1.7, 12); cn(g, .5, .8, 'roofSlate', 1.7, 2.25, -1.7, 12).material = dsMat('roofSlate'); }
   if (t >= 2) torchPost(g, .6, 1.5, 1.0);
 };
+/* ---------- briques communes des bâtiments d'entraînement ---------- */
+// Corps de bâtiment, faîtage le long de X (pignons à gauche/droite), façade vers +Z.
+// Socle en pierre, murs (enduit ou planches), colombages sur la façade, toit posé sur les murs.
+function hallX(g, o) {
+  const { x, z, len, dep, wallH, roofH } = o; const ov = o.ov ?? .22, baseH = o.baseH ?? .42;
+  const grp = group(g, x, 0, z, Math.PI / 2);
+  house(grp, dep, len, wallH, roofH, o.wall || 'plaster', o.roof || 'roofSlate', 0, 0, 0, 0, ov);
+  bx(g, len + .08, baseH, dep + .08, 'stone', x, 0, z);
+  const fz = z + dep / 2 + .025, bz = z - dep / 2 - .025;
+  if (o.timber !== false) {
+    const n = Math.max(2, Math.round(len / .85));
+    for (let i = 0; i <= n; i++) { const px = x - len / 2 + .04 + i * (len - .08) / n; bx(g, .08, wallH - baseH, .05, 'woodDark', px, baseH, fz); bx(g, .08, wallH - baseH, .05, 'woodDark', px, baseH, bz); }
+    for (const yy of [baseH, wallH - .1]) { bx(g, len, .08, .05, 'woodDark', x, yy, fz); bx(g, len, .08, .05, 'woodDark', x, yy, bz); }
+  }
+  // poutre de rive sous le toit (le toit repose dessus)
+  for (const s of [-1, 1]) bx(g, len + .1, .1, .12, 'woodDark', x, wallH - .06, z + s * (dep / 2 + .02));
+  return { fz, top: wallH + roofH, ridgeY: wallH + roofH };
+}
+function footPost(g, x, z, h, th) { bx(g, (th || .12) + .12, .12, (th || .12) + .12, 'stone', x, 0, z); return bx(g, th || .12, h - .12, th || .12, 'woodDark', x, .12, z); }
+// petit lanterneau posé à cheval sur le faîtage
+function cupola(g, x, ridgeY, z, s) {
+  s = s || 1; bx(g, .5 * s, .55 * s, .5 * s, 'plaster', x, ridgeY - .3 * s, z);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(g, .06 * s, .5 * s, .06 * s, 'woodDark', x + sx * .23 * s, ridgeY - .28 * s, z + sz * .23 * s);
+  bx(g, .26 * s, .2 * s, .52 * s, 'black', x, ridgeY + .02 * s, z);
+  pyramid(g, .72 * s, .42 * s, dsMat('roofSlate'), x, ridgeY + .25 * s, z);
+  cy(g, .012, .012, .35 * s, 'iron', x, ridgeY + .67 * s, z, 4);
+}
+// mannequin d'entraînement planté dans le sol
+function dummy2(g, x, z, ry) {
+  const d = group(g, x, 0, z, ry || 0);
+  bx(d, .07, 1.05, .07, 'woodDark', 0, 0, 0); bx(d, .62, .06, .06, 'woodDark', 0, .76, 0);
+  cy(d, .12, .15, .42, 'hay', 0, .44, 0, 10); cy(d, .155, .155, .05, 'leather', 0, .55, 0, 10);
+  sp(d, .11, 'hay', 0, 1.0, 0, 1, 1.1, 1); cy(d, .12, .11, .08, 'iron', 0, 1.04, 0, 10);
+  const sh = cy(d, .17, .17, .04, 'wood', -.3, .62, .03, 12); sh.rotation.z = Math.PI / 2; sh.position.y = .7; sh.rotation.y = 0;
+  return d;
+}
+// cible de tir sur chevalet, face vers +Z locale
+function target2(g, x, z, ry, arrows) {
+  const tg = group(g, x, 0, z, ry || 0);
+  beam(tg, [-.32, 0, .1], [-.1, 1.12, -.02], .055, 'woodDark'); beam(tg, [.32, 0, .1], [.1, 1.12, -.02], .055, 'woodDark'); beam(tg, [0, 0, -.5], [0, 1.08, -.06], .055, 'woodDark');
+  bx(tg, .78, .05, .06, 'woodDark', 0, .28, .07);
+  const disc = group(tg, 0, .71, .1); disc.rotation.x = -.16;
+  const boss = cy(disc, .41, .41, .15, 'hay', 0, 0, 0, 22); boss.rotation.x = Math.PI / 2; boss.position.set(0, 0, 0);
+  const face = new THREE.Mesh(new THREE.CircleGeometry(.39, 32), targetMat()); face.position.z = .077; face.receiveShadow = true; disc.add(face);
+  const R = rng(Math.round((x + 9) * 37 + z * 11));
+  for (let i = 0; i < (arrows ?? 3); i++) {
+    const a = R() * 6.28, r = R() * .22; const ar = group(disc, Math.cos(a) * r, Math.sin(a) * r, .08); ar.rotation.set((R() - .5) * .3, (R() - .5) * .3, 0);
+    const sh = cy(ar, .012, .012, .32, 'wood', 0, 0, 0, 4); sh.rotation.x = Math.PI / 2; sh.position.z = .16;
+    const f = bx(ar, .07, .002, .08, 'white', 0, 0, .29); f.position.y = 0;
+  }
+  return tg;
+}
+function wheel(g, x, y, z, r, ry, lean) {
+  const w = group(g, x, y, z, ry || 0); w.rotation.x = lean || 0;
+  const rim = pr(new THREE.Mesh(new THREE.TorusGeometry(r, .05, 6, 18), mat('woodDark'))); w.add(rim);
+  const rim2 = pr(new THREE.Mesh(new THREE.TorusGeometry(r + .02, .022, 4, 18), mat('iron'))); w.add(rim2);
+  for (let i = 0; i < 4; i++) { const s = bx(w, .04, r * 2, .04, 'wood', 0, -r, 0); s.position.y = 0; s.rotation.z = i * Math.PI / 4; }
+  const hub = cy(w, .08, .08, .12, 'woodDark', 0, -.06, 0, 8); hub.rotation.x = Math.PI / 2; hub.position.set(0, 0, 0);
+  return w;
+}
+
 BUILD.academy = (g, L, t) => {
   pad(g, 4, 'dirt');
-  house(g, 3.4, 1.5, 1.2, 1.0, 'plaster', 'roofSlate', 0, 0, -1.2, 0, .22);
-  for (const sx of [-1, 1]) for (const z of [-1.95, -.45]) bx(g, .12, 1.2, .12, 'woodDark', sx * 1.7, 0, z);
-  archDoor(g, 0, 0, -.43, .8, 1.0);
-  // armoiries : épées croisées
-  for (const s of [-1, 1]) { const sw = bx(g, .06, .8, .03, 'steel', 0, 1.15, -.4); sw.rotation.z = s * .7; sw.position.y = 1.55; }
-  sp(g, .09, 'gold', 0, 1.55, -.38);
-  const sh = pr(new THREE.Mesh(new THREE.CircleGeometry(.24, 18), shieldMat('blue'))); sh.position.set(-1.0, .75, -.43); g.add(sh);
-  const sh2 = sh.clone(); sh2.position.x = 1.0; g.add(sh2);
-  fenceRect(g, 3.4, 1.6, 0, .75, true);
-  dummy(g, -1.0, .8, .3); dummy(g, 0.9, .75, -.3); rack(g, 1.3, 1.45, Math.PI, 5);
-  const st = group(g, -1.2, 0, 1.4); bx(st, .5, .1, .5, 'stone', 0, 0, 0);
-  const k = makeUnit('knight', { static: true, stone: true }); k.scale.setScalar(.95); k.position.set(-1.2, .1, 1.4); g.add(k);
-  banner(g, 'blue', 1.7, 2.2, -1.9, .5, 1.1); pole(g, 1.7, 0, -1.9, 2.3, .08);
-  if (t >= 2) { cy(g, .36, .4, 2.3, 'stone', -1.8, .05, -1.9, 12); cn(g, .48, .8, 'roofSlate', -1.8, 2.35, -1.9, 12).material = dsMat('roofSlate'); }
+  // grand hall d'armes au fond
+  const H = hallX(g, { x: -.15, z: -1.1, len: 3.2, dep: 1.5, wallH: 1.55, roofH: 1.05 });
+  archDoor(g, -.15, 0, H.fz + .01, .72, 1.12);
+  bx(g, .95, .12, .3, 'stone', -.15, 0, H.fz + .14);
+  for (const x of [-1.15, .85]) win(g, x, .72, H.fz + .01, .34, .42);
+  // blason : écu bleu et deux épées croisées fixés au mur au-dessus de la porte
+  const crest = group(g, -.15, 1.38, H.fz + .03);
+  for (const s of [-1, 1]) { const sw = group(crest, 0, 0, .02); sw.rotation.z = s * .62; bx(sw, .045, .62, .02, 'steel', 0, -.2, 0); bx(sw, .2, .04, .04, 'gold', 0, -.24, 0); bx(sw, .04, .14, .04, 'leather', 0, -.38, 0); }
+  const sh = pr(new THREE.Mesh(new THREE.CircleGeometry(.17, 20), shieldMat('blue'))); sh.position.z = .05; crest.add(sh);
+  // tour d'angle (niv. 2+)
+  if (t >= 1) {
+    const th = 2.3 + (t >= 2 ? .4 : 0);
+    bx(g, .9, th, .9, 'stone', 1.5, 0, -1.45); bx(g, 1.0, .12, 1.0, 'stone', 1.5, th, -1.45);
+    pyramid(g, 1.18, .9, dsMat('roofSlate'), 1.5, th + .12, -1.45);
+    win(g, 1.5, th - .75, -.99, .2, .34);
+    if (t >= 3) { pole(g, 1.5, th + .9, -1.45, .7, .04); banner(g, 'blue', 1.53, th + 1.55, -1.45, .3, .4, Math.PI / 2); }
+  }
+  // cour d'entraînement en sable avec lices
+  const yard = pr(new THREE.Mesh(new THREE.BoxGeometry(3.4, .04, 1.75), mat('sand'))); yard.position.set(0, .05, .9); yard.castShadow = false; g.add(yard);
+  for (let i = 0; i <= 6; i++) for (const s of [-1, 1]) { const px = -1.7 + i * 3.4 / 6; if (s > 0 && i === 3) continue; bx(g, .07, .5, .07, 'woodDark', px, 0, .9 + s * .9); }
+  for (const s of [-1, 1]) { bx(g, 1.55, .05, .05, 'wood', s > 0 ? -.98 : -.85, .4, 1.8); }
+  bx(g, 1.55, .05, .05, 'wood', .98, .4, 1.8); bx(g, 3.4, .05, .05, 'wood', 0, .4, 0);
+  for (const s of [-1, 1]) bx(g, .05, .05, 1.8, 'wood', s * 1.7, .4, .9);
+  dummy2(g, -1.05, .95, .4); if (t >= 2) dummy2(g, 1.15, 1.2, -.3);
+  const k = makeUnit('knight', { static: true }); k.scale.setScalar(.95); k.position.set(-.45, .07, 1.15); k.rotation.y = -1.9; g.add(k);
+  rack(g, .75, H.fz + .08, 0, 5);
+  // bannières accrochées en façade
+  for (const x of [-1.75, 1.25]) { bx(g, .05, .05, .3, 'iron', x, 1.42, H.fz + .15); banner(g, 'blue', x, 1.42, H.fz + .3, .32, .7); }
+  if (t >= 2) { torchPost(g, -1.6, 1.6, .95); torchPost(g, 1.6, 1.6, .95); }
+  if (t >= 3) bx(g, 3.5, .05, .06, 'gold', -.15, 1.55 + 1.05 - .02, -1.1);
 };
+
 BUILD.stable = (g, L, t) => {
-  pad(g, 4, 'lawn');
-  house(g, 3.4, 1.6, 1.0, .9, 'wood', 'roofRed', 0, 0, -1.2, 0, .25);
-  for (const x of [-1.0, 0, 1.0]) { bx(g, .6, .8, .05, 'woodDark', x, 0, -.38); bx(g, .6, .06, .08, 'woodDark', x, .55, -.36); }
-  haybale(g, -1.4, 0, -.1, .2); haybale(g, -1.4, .3, -.1, .2); haybale(g, 1.5, 0, -.1, -.2);
-  const h1 = buildHorse({ coat: 'horse' }); h1.scale.setScalar(1.05); h1.position.set(-.8, 0, .9); h1.rotation.y = .6; g.add(h1);
-  const h2 = buildHorse({ coat: 'horseWhite' }); h2.scale.setScalar(1.05); h2.position.set(.9, 0, 1.0); h2.rotation.y = -.7; g.add(h2);
-  fenceRect(g, 3.6, 2.0, 0, 1.0, false);
-  bx(g, .8, .2, .22, 'wood', 0, 0, 1.75); bx(g, .72, .05, .16, 'water', 0, .2, 1.75);
-  banner(g, 'red', 1.7, 2.1, -1.9, .45, 1.0); pole(g, 1.7, 0, -1.9, 2.2, .08);
-  if (t >= 2) { for (const s of [-1, 1]) bx(g, .08, .9, .08, 'woodDark', s * .55, 0, 1.7); }
-  if (t >= 1) bx(g, .5, .3, .3, 'leather', -1.5, .25, -.1 - .45);
+  pad(g, 4, 'dirt');
+  // écurie en planches sur socle de pierre
+  const H = hallX(g, { x: 0, z: -1.15, len: 3.5, dep: 1.4, wallH: 1.3, roofH: .95, wall: 'wood', baseH: .25, timber: false });
+  for (const x of [-1.73, -.58, .58, 1.73]) bx(g, .1, 1.05, .08, 'woodDark', x, .25, H.fz + .02);
+  // trois box avec portes coupées (bas fermé, haut ouvert)
+  for (const x of [-1.15, 0, 1.15]) {
+    bx(g, .78, .95, .04, 'black', x, .25, H.fz + .005);
+    bx(g, .74, .55, .06, 'woodDark', x, .25, H.fz + .03); beam(g, [x - .34, .27, H.fz + .07], [x + .34, .76, H.fz + .07], .05, 'wood');
+    bx(g, .9, .08, .1, 'woodDark', x, 1.2, H.fz + .04);
+  }
+  // tête de cheval qui regarde par le box du milieu
+  { const hh = group(g, 0, .9, H.fz + .05); const nk = bx(hh, .16, .3, .2, 'horse', 0, -.1, .02); nk.rotation.x = .5; const hd = bx(hh, .14, .14, .36, 'horse', 0, .14, .2); hd.rotation.x = .35; bx(hh, .04, .1, .04, 'horse', -.05, .24, .06); bx(hh, .04, .1, .04, 'horse', .05, .24, .06); }
+  if (t >= 2) cupola(g, 0, H.ridgeY, -1.15, .9);
+  // foin empilé contre le pignon
+  haybale(g, 2.0 - .3, 0, -.15, Math.PI / 2); haybale(g, 2.0 - .3, .3, -.15, Math.PI / 2); haybale(g, 2.0 - .3, 0, .25, Math.PI / 2);
+  // paddock : poteaux + deux lisses, portail ouvert
+  const px0 = -1.75, px1 = 1.75, pz0 = -.25, pz1 = 1.8;
+  for (let i = 0; i <= 7; i++) { const x = px0 + i * (px1 - px0) / 7; bx(g, .08, .62, .08, 'woodDark', x, 0, pz1); }
+  for (let i = 1; i <= 3; i++) { const z = pz0 + i * (pz1 - pz0) / 4; bx(g, .08, .62, .08, 'woodDark', px0, 0, z); bx(g, .08, .62, .08, 'woodDark', px1, 0, z); }
+  for (const yy of [.25, .5]) { bx(g, 1.5, .05, .05, 'wood', -1.0, yy, pz1); bx(g, 1.5, .05, .05, 'wood', 1.0, yy, pz1); for (const x of [px0, px1]) bx(g, .05, .05, pz1 - pz0, 'wood', x, yy, (pz0 + pz1) / 2); }
+  const h1 = buildHorse({ coat: 'horse' }); h1.scale.setScalar(1.0); h1.position.set(-.8, 0, .75); h1.rotation.y = .9; g.add(h1);
+  const h2 = buildHorse({ coat: 'horseWhite' }); h2.scale.setScalar(1.0); h2.position.set(.75, 0, 1.0); h2.rotation.y = -1.3; g.add(h2);
+  if (t >= 1) { const h3 = buildHorse({ coat: 'horse' }); h3.scale.setScalar(.95); h3.position.set(-.1, 0, 1.35); h3.rotation.y = 2.6; g.add(h3); }
+  // abreuvoir posé au sol contre la clôture
+  bx(g, .9, .28, .3, 'wood', -1.15, 0, 1.55); bx(g, .82, .03, .22, 'water', -1.15, .24, 1.55);
+  // râtelier à foin
+  bx(g, .1, .7, .1, 'woodDark', 1.25, 0, .05); bx(g, .1, .7, .1, 'woodDark', 1.65, 0, .05); bx(g, .5, .32, .28, 'hay', 1.45, .38, .05);
+  if (t >= 1) { const sd = group(g, -1.55, 0, -.2); bx(sd, .5, .06, .08, 'woodDark', 0, .5, 0); bx(sd, .06, .5, .06, 'woodDark', -.22, 0, 0); bx(sd, .06, .5, .06, 'woodDark', .22, 0, 0); bx(sd, .34, .16, .3, 'leather', 0, .52, 0); }
+  if (t >= 3) { bx(g, .05, .05, 3.6, 'gold', 0, H.ridgeY - .01, -1.15).rotation.y = Math.PI / 2; }
+  if (t >= 2) { pole(g, 1.88, 0, 1.88, 2.0, .07); banner(g, 'blue', 1.88, 1.95, 1.92, .34, .75); }
 };
+
 BUILD.archery = (g, L, t) => {
   pad(g, 4, 'lawn');
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) pole(g, -1.0 + sx * .75, 0, -1.4 + sz * .45, 1.2, .1);
-  roofOnPosts(g, 1.9, 1.1, 1.2, .6, 'thatch', .25);
-  bx(g, 1.2, .08, .35, 'wood', -1.0, .5, -1.7); rack(g, -1.0, -1.15, 0, 4);
-  for (let i = 0; i < 3; i++) {
-    const x = -1.2 + i * 1.2, z = .5 + (i === 1 ? .5 : 0);
-    const tg = group(g, x, 0, z);
-    beam(tg, [-.28, 0, .12], [-.04, 1.05, 0], .05, 'woodDark'); beam(tg, [.28, 0, .12], [.04, 1.05, 0], .05, 'woodDark'); beam(tg, [0, 0, -.25], [0, 1.0, 0], .05, 'woodDark');
-    const d = cy(tg, .38, .38, .08, targetMat(), 0, .9, .06, 20); d.rotation.x = Math.PI / 2 + .0; d.position.y = .95; d.rotation.x = Math.PI / 2;
-    for (let k = 0; k < 3; k++) { const ar = cy(tg, .012, .012, .35, 'wood', (k - 1) * .09, .95 + (k % 2) * .06, .22, 4); ar.rotation.x = Math.PI / 2; }
+  // abri de tir à droite : poteaux sur dés de pierre, toit en appentis qui repose sur les poteaux
+  const sx = 1.35, d0 = -1.6, d1 = 1.2;              // abri le long de Z
+  const hB = 1.25, hF = 1.7;                           // côté cibles (x-) plus haut : on voit sous le toit
+  for (const z of [d0, (d0 + d1) / 2, d1]) { footPost(g, sx + .45, z, hB); footPost(g, sx - .45, z, hF); }
+  for (const xx of [sx + .45, sx - .45]) bx(g, .12, .12, d1 - d0 + .12, 'woodDark', xx, (xx > sx ? hB : hF) - .12, (d0 + d1) / 2);
+  const span = .9, rise = hB - hF, ang = Math.atan2(rise, span), lenS = Math.hypot(span, rise) + .34;
+  const rf = group(g, sx, (hB + hF) / 2 + .04, (d0 + d1) / 2); rf.rotation.z = ang;
+  const slab = pr(new THREE.Mesh(new THREE.BoxGeometry(lenS, .07, d1 - d0 + .5), dsMat(t >= 1 ? 'roofSlate' : 'thatch'))); scaleUV(slab.geometry, lenS / 1.5, 2); rf.add(slab);
+  bx(g, .05, .05, d1 - d0, 'wood', sx + .45, .75, (d0 + d1) / 2); // garde-corps arrière
+  // établi avec arcs et carquois
+  bx(g, .32, .06, 1.2, 'wood', sx + .25, .55, -.2); for (const z of [-.7, .3]) bx(g, .06, .55, .06, 'woodDark', sx + .25, 0, z);
+  for (let i = 0; i < 3; i++) { const bw = pr(new THREE.Mesh(new THREE.TorusGeometry(.32, .018, 4, 12, Math.PI * .9), mat('wood'))); bw.position.set(sx + .44, .95, -.6 + i * .35); bw.rotation.y = Math.PI / 2; bw.rotation.z = -Math.PI / 2 + .15; g.add(bw); }
+  barrel(g, sx + .1, 0, .8); for (let i = 0; i < 6; i++) { const a = cy(g, .01, .01, .4, 'wood', sx + .1 + (i % 3 - 1) * .05, .3, .8 + (i > 2 ? .05 : -.05), 4); a.rotation.z = (i % 3 - 1) * .12; }
+  // allées de tir vers la gauche : cibles face à l'abri (vers +X)
+  const lanes = t >= 1 ? [-1.1, 0, 1.1] : [-.6, .6];
+  for (const z of lanes) {
+    const ln = pr(new THREE.Mesh(new THREE.BoxGeometry(2.4, .03, .55), mat('dirt'))); ln.position.set(-.35, .05, z); ln.castShadow = false; g.add(ln);
+    target2(g, -1.45, z, Math.PI / 2, 3);
+    haybale(g, -1.85, 0, z, Math.PI / 2); haybale(g, -1.85, .3, z, Math.PI / 2);
   }
-  haybale(g, 1.4, 0, -1.4, .3); haybale(g, 1.4, .3, -1.4, .3); haybale(g, 1.0, 0, -1.6, -.2);
-  fenceRect(g, 3.8, 3.0, 0, .3, false);
-  banner(g, 'green', 1.75, 2.0, -1.8, .45, 1.0); pole(g, 1.75, 0, -1.8, 2.1, .08);
-  if (t >= 2) for (let i = 0; i < 3; i++) { const a = makeUnit('archer', { static: true }); a.scale.setScalar(.8); a.position.set(-1.0 + i * .8, 0, 1.5); a.rotation.y = Math.PI; g.add(a); }
+  // archers sur la ligne de tir
+  const na = t >= 2 ? 3 : 1;
+  for (let i = 0; i < na; i++) { const a = makeUnit('archer', { static: true }); a.scale.setScalar(.85); a.position.set(.3, 0, lanes[i % lanes.length] + .12); a.rotation.y = -Math.PI / 2; g.add(a); }
+  // ligne de tir : petite barrière
+  for (const z of [-1.6, -.55, .55, 1.6]) bx(g, .06, .4, .06, 'woodDark', .62, 0, z);
+  bx(g, .04, .04, 3.2, 'wood', .62, .33, 0);
+  fenceRect(g, 3.9, 3.9, 0, 0, true);
+  if (t >= 2) { pole(g, -1.85, 0, -1.85, 2.0, .07); banner(g, 'blue', -1.85, 1.95, -1.81, .34, .75); }
+  if (t >= 3) { torchPost(g, .9, 1.85, 1.0); torchPost(g, .9, -1.85, 1.0); }
 };
+
 BUILD.siege = (g, L, t) => {
   pad(g, 4, 'dirt');
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) pole(g, sx * 1.5, 0, -1.4 + sz * .0 - (sz > 0 ? 0 : 0) + (sz > 0 ? .55 : -.55) * 1, 1.6, .14);
-  roofOnPosts(g, 3.2, 1.9, 1.6, .8, 'roofSlate', .25);
-  const gz = 1.1;
-  bx(g, 3.1, 1.6, .1, 'wood', 0, 0, -1.95 + .05 - .0);
-  const bl = makeUnit('ballista', { static: true }); bl.scale.setScalar(.95); bl.position.set(0, .0, -.7); g.add(bl);
-  // roues en stock
-  for (let i = 0; i < 3; i++) { const w = cy(g, .33, .33, .1, 'wood', -1.2, .0, .9 + i * .12, 14); w.rotation.x = Math.PI / 2; w.position.y = .35; w.position.z = .95 + i * .12; w.position.x = -1.2; const r = cy(g, .34, .34, .02, 'iron', -1.2, 0, .95 + i * .12, 14); r.rotation.x = Math.PI / 2; r.position.y = .35; r.position.z = w.position.z; }
-  // enclume + grue
-  bx(g, .2, .3, .2, 'woodDark', 1.2, 0, 1.0); bx(g, .4, .1, .18, 'iron', 1.2, .3, 1.0);
-  for (let r = 0; r < 3; r++) for (let k = 0; k < 3 - r; k++) log(g, .1, 1.1, 'wood', 1.0, .12 + r * .18, 1.5 - k * .22 - r * .1 - .35, 'x');
-  barrel(g, 1.5, 0, .5);
-  banner(g, 'red', 1.9, 2.2, 1.7, .4, .9); pole(g, 1.9, 0, 1.7, 2.3, .08);
-  if (t >= 2) { beam(g, [-1.5, 1.6, 0], [1.5, 1.6, 0], .1, 'woodDark'); cy(g, .008, .008, .5, 'cloth', 0, 1.05, 0, 4); bx(g, .2, .2, .2, 'iron', 0, .85, 0); }
+  // grand atelier ouvert devant : charpente sur dés de pierre, murs de planches au fond et sur les côtés
+  const x0 = -1.75, x1 = 1.75, z0 = -1.75, z1 = .05, H = 1.75, rH = 1.0;
+  const xs = [x0, 0, x1];
+  for (const x of xs) { footPost(g, x, z0, H, .16); footPost(g, x, z1, H, .16); }
+  for (const z of [z0, z1]) bx(g, x1 - x0 + .16, .16, .16, 'woodDark', 0, H - .16, z);
+  for (const x of xs) bx(g, .14, .14, z1 - z0, 'woodDark', x, H - .3, (z0 + z1) / 2);
+  bx(g, x1 - x0, H - .25, .07, 'wood', 0, .12, z0 + .02);
+  bx(g, .07, H - .25, z1 - z0, 'wood', x0, .12, (z0 + z1) / 2);
+  const rg = group(g, 0, H, (z0 + z1) / 2, Math.PI / 2);
+  const roof = pr(new THREE.Mesh(roofG(z1 - z0 + .16, rH, x1 - x0 + .16, .25), dsMat('roofSlate'))); rg.add(roof);
+  for (const s of [-1, 1]) { const gb = pr(new THREE.Mesh(gableG(z1 - z0 + .16, rH), mat('wood'))); gb.position.set(0, 0, s * (x1 - x0 + .16) / 2); if (s < 0) gb.rotation.y = Math.PI; rg.add(gb); }
+  // poinçons et entrait visibles en façade
+  bx(g, .1, rH * .8, .1, 'woodDark', 0, H, z1);
+  // sol de planches dans l'atelier
+  const fl = pr(new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, .05, z1 - z0), mat('wood'))); fl.position.set(0, .06, (z0 + z1) / 2); fl.castShadow = false; g.add(fl);
+  // baliste en construction
+  const bl = makeUnit('ballista', { static: true }); bl.scale.setScalar(.9); bl.position.set(.2, 0, 1.0); bl.rotation.y = .6; g.add(bl);
+  // roues de rechange posées contre le mur du fond
+  wheel(g, 1.0, .36, z0 + .2, .34, 0, -.12); wheel(g, 1.25, .36, z0 + .28, .34, 0, -.12);
+  // tas de poutres sur deux traverses
+  for (const z of [.55, 1.35]) bx(g, .14, .1, .14, 'woodDark', -1.25, 0, z).scale.x = 8;
+  for (let r = 0; r < 3; r++) for (let k = 0; k < 3 - r; k++) log(g, .1, 1.3, 'wood', -1.25 + .0, .2 + r * .17, .95 + (k - (2 - r) / 2) * .21, 'z');
+  // établi + outils
+  bx(g, .9, .07, .45, 'wood', -.6, .62, -.9); for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(g, .07, .62, .07, 'woodDark', -.6 + sx * .38, 0, -.9 + sz * .17);
+  bx(g, .3, .05, .05, 'iron', -.8, .69, -.95); bx(g, .06, .06, .25, 'wood', -.4, .69, -.85); log(g, .08, 1.1, 'wood', -.6, .76, -.9, 'x'); crate(g, 1.45, 0, 1.25, 1.2); crate(g, 1.45, .36, 1.25, .9, .4);
+  barrel(g, 1.55, 0, .55, 1.1);
+  // chèvre de levage (niv. 3+) au-dessus du devant de l'atelier
+  if (t >= 2) {
+    const cx = .2, cz = 1.0;
+    for (const s of [-1, 1]) { beam(g, [cx + s * .55, 0, cz + .3], [cx, 2.0, cz], .09, 'woodDark'); beam(g, [cx + s * .55, 0, cz - .3], [cx, 2.0, cz], .09, 'woodDark'); }
+    cy(g, .008, .008, .55, 'cloth', cx, 1.45, cz, 4); log(g, .08, .8, 'wood', cx, 1.4, cz, 'x');
+  }
+  if (t >= 1) { pole(g, 1.88, 0, 1.85, 2.1, .07); banner(g, 'blue', 1.88, 2.05, 1.89, .34, .75); }
+  if (t >= 3) for (const x of xs) bx(g, .2, .2, .03, 'iron', x, H - .45, z1 + .1);
 };
 
 /* ---------------- SOUTIEN ---------------- */
