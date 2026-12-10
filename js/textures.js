@@ -142,15 +142,22 @@ const TEXDEF = {
     for (let y = 0; y < h; y += 42) { ctx.fillStyle = 'rgba(40,25,5,.22)'; ctx.fillRect(0, y, w, 2); }
   },
   grass(ctx, w, h) {
-    const R = rng(81); ctx.fillStyle = '#4a6b2b'; ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 90; i++) {
-      ctx.fillStyle = `rgba(${40 + R() * 40},${80 + R() * 50},${20 + R() * 20},.18)`;
-      ctx.beginPath(); ctx.ellipse(R() * w, R() * h, 8 + R() * 30, 6 + R() * 20, R() * 3, 0, 7); ctx.fill();
+    const R = rng(81); ctx.fillStyle = '#5f9236'; ctx.fillRect(0, 0, w, h);
+    // grandes taches douces (claires et sombres)
+    for (let i = 0; i < 60; i++) {
+      const x = R() * w, y = R() * h, r = 20 + R() * 50, light = R() < .5;
+      const gr = ctx.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, light ? 'rgba(170,215,90,.28)' : 'rgba(40,90,30,.22)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = gr; ctx.fillRect(x - r, y - r, r * 2, r * 2);
     }
-    for (let i = 0; i < 5000; i++) {
-      ctx.strokeStyle = hsl(80 + R() * 40, 40 + R() * 20, 22 + R() * 22); ctx.lineWidth = 1;
-      const x = R() * w, y = R() * h; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + R() * 4 - 2, y - 3 - R() * 5); ctx.stroke();
+    // touffes : trois brins en éventail
+    for (let i = 0; i < 2600; i++) {
+      const x = R() * w, y = R() * h, l = 3 + R() * 5, hu = 78 + R() * 30, li = 26 + R() * 30;
+      ctx.strokeStyle = hsl(hu, 45 + R() * 20, li); ctx.lineWidth = 1.2; ctx.lineCap = 'round';
+      for (const a of [-.45, 0, .45]) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.sin(a + (R() - .5) * .3) * l, y - Math.cos(a) * l); ctx.stroke(); }
     }
+    // reflets clairs et petites fleurs
+    for (let i = 0; i < 500; i++) { ctx.fillStyle = `rgba(215,240,150,${.25 + R() * .3})`; ctx.fillRect(R() * w, R() * h, 1.5, 1.5); }
+    for (let i = 0; i < 40; i++) { ctx.fillStyle = ['#fff7d6', '#ffe36a', '#ffffff'][i % 3]; ctx.beginPath(); ctx.arc(R() * w, R() * h, 1.3, 0, 7); ctx.fill(); }
   },
   lawn(ctx, w, h) {
     TEXDEF.grass(ctx, w, h);
