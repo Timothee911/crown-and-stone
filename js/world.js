@@ -651,9 +651,9 @@ W.makeBuilding = function (type, level, building) {
   const holder = new THREE.Group();
   const model = buildModel(type, Math.max(1, level));
   holder.add(model); holder.userData.model = model;
-  holder.userData.hMax = Math.min(7, Math.max(2.2, new THREE.Box3().setFromObject(model).max.y + .5));
+  holder.userData.hMax = Math.min(type === 'townhall' ? 5.5 : 7, Math.max(2.2, new THREE.Box3().setFromObject(model).max.y + .5));
   holder.userData.smoke = model.userData.smoke; holder.userData.fx = model.userData.fx; holder.userData.muzzle = model.userData.muzzle;
-  const PH = { townhall: 4.6, watchtower: 6, archer_tower: 4, ballista_tower: 3, trebuchet: 3.4, chapel: 4, granary: 3, treasury: 3 };
+  const PH = { townhall: HDV_TOP[Math.max(1, level)] * .85, chapel: 4, granary: 3, treasury: 3 };
   const pk = addPick(holder, d.size * .92, PH[type] || 2.3, d.size * .92, 0, 0, 0, { kind: 'bld', id: building ? building.id : -1 });
   holder.userData.pick = pk;
   return holder;
@@ -716,13 +716,21 @@ W.unitThumb = function (type, w, h) {
 };
 W.thumbCached = function (type, level) { return _thumbs[type + level] || null; };
 W.thumb = function (type, level, size) {
-  size = size || 160;
-  const k = type + level + (size !== 160 ? '@' + size : ''); if (_thumbs[k]) return _thumbs[k];
+  size = size || 224;
+  const k = type + level + (size !== 224 ? '@' + size : ''); if (_thumbs[k]) return _thumbs[k];
   const P = W.previewInit(); P.r.setSize(size, size, false); P.cam.aspect = 1; P.cam.updateProjectionMatrix();
   const d = B[type]; const m = buildModel(type, level);
   const h = new THREE.Group(); h.add(m);
   W.previewSet(h, d.size * 1.05, false);
-  W.previewDraw(.78, size, size);
+  // cadrage automatique : le modèle remplit la vignette quelle que soit sa hauteur
+  const bb = new THREE.Box3().setFromObject(m), c = bb.getCenter(new THREE.Vector3()), dir = new THREE.Vector3(Math.sin(.78), .72, Math.cos(.78)).normalize(), v = new THREE.Vector3();
+  P.radius = 3; P.r.setSize(size, size, false); let dist = 30, off = 0; const kk = type === 'townhall' ? .45 : 1; P.cam.fov = 26; P.cam.updateProjectionMatrix();
+  for (let it = 0; it < 5; it++) {
+    P.cam.position.copy(c).addScaledVector(dir, dist); P.cam.position.y += off; P.cam.lookAt(c.x, c.y + off, c.z); P.cam.updateMatrixWorld(); let mx = 0, y0 = 9, y1 = -9;
+    for (let i = 0; i < 8; i++) { v.set(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z); if (i & 2) { v.x = c.x + (v.x - c.x) * kk; v.z = c.z + (v.z - c.z) * kk; } v.project(P.cam); mx = Math.max(mx, Math.abs(v.x)); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
+    off += (y0 + y1) / 2 * dist * Math.tan(P.cam.fov * Math.PI / 360) * .9; dist *= Math.max(mx, (y1 - y0) / 2) / .95;
+  }
+  const L_ = P.sc.children.find(o => o.isDirectionalLight); L_.shadow.camera.top = 9; L_.shadow.camera.updateProjectionMatrix(); L_.position.set(-6, 9, 7); P.r.render(P.sc, P.cam); P.cam.fov = 32; P.cam.updateProjectionMatrix();
   const url = P.c.toDataURL('image/png'); P.sc.remove(h); P.holder = null; _thumbs[k] = url;
   P.r.setSize(256, 256, false);
   return url;

@@ -294,7 +294,7 @@ function mat(name, tint) {
 const BAN = {};
 function bannerTex(kind) {
   if (BAN[kind]) return BAN[kind];
-  const cols = { red: ['#2357a8', '#f3eddc'], blue: ['#2357a8', '#f3eddc'], green: ['#2e5f35', '#d8aa3a'] }[kind] || ['#2357a8', '#f3eddc'];
+  const cols = { red: ['#2357a8', '#f3eddc'], blue: ['#2357a8', '#f3eddc'], green: ['#2e5f35', '#d8aa3a'], crimson: ['#a3262b', '#f3eddc'], royal: ['#3f2f9a', '#f0c958'] }[kind] || ['#2357a8', '#f3eddc'];
   const c = mkCanvas(128, 192, (ctx, w, h) => {
     ctx.fillStyle = cols[0]; ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = 'rgba(0,0,0,.18)'; for (let x = 0; x < w; x += 8) ctx.fillRect(x, 0, 3, h);

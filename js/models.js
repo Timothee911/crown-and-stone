@@ -66,49 +66,6 @@ function tentBuild(g, x, z, ry, col) {
 
 const BUILD = {};
 
-/* ---------------- HÔTEL DE VILLE ---------------- */
-BUILD.townhall = (g, L, t) => {
-  pad(g, 5, 'cobble');
-  const baseH = .9, hallH = 1.3 + t * .1;
-  bx(g, 4.2, baseH, 4.2, 'stone', 0, .05, 0);
-  bx(g, 4.3, .08, 4.3, 'stone', 0, baseH, 0);
-  const y1 = baseH + .08;
-  bx(g, 3.6, hallH, 3.6, 'plaster', 0, y1, 0);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(g, .14, hallH, .14, 'woodDark', sx * 1.8, y1, sz * 1.8);
-  for (const yy of [y1 + .02, y1 + hallH - .12]) for (const s of [-1, 1]) {
-    bx(g, 3.7, .12, .1, 'woodDark', 0, yy, s * 1.8); bx(g, .1, .12, 3.7, 'woodDark', s * 1.8, yy, 0);
-  }
-  for (const s of [-1, 1]) { beam(g, [-1.7, y1, 1.82 * s], [-.1, y1 + hallH, 1.82 * s], .08, 'woodDark'); beam(g, [1.7, y1, 1.82 * s], [.1, y1 + hallH, 1.82 * s], .08, 'woodDark'); }
-  const ry = y1 + hallH;
-  pyramid(g, 4.5, 1.5, 'roofRed', 0, ry, 0).material = dsMat('roofRed');
-  // tour centrale
-  const th = 1.6 + t * .35;
-  bx(g, 1.5, th, 1.5, 'stone', 0, ry - .3, 0);
-  merlonsBox(g, 1.64, 1.64, ry - .3 + th, 'stone', .38, .26, .3, .2);
-  const ry2 = ry - .3 + th;
-  bx(g, 1.1, .5, 1.1, 'plaster', 0, ry2, 0);
-  pyramid(g, 1.55, 1.5 + t * .2, 'roofSlate', 0, ry2 + .5, 0).material = dsMat('roofSlate');
-  const top = ry2 + .5 + 1.5 + t * .2;
-  cy(g, .03, .03, .5, 'woodDark', 0, top, 0, 6); sp(g, .08, 'gold', 0, top + .5, 0);
-  const fl = group(g, 0, top + .45, 0);
-  const fm = pr(new THREE.Mesh(new THREE.PlaneGeometry(.55, .3), bannerMat('red'))); fm.position.x = .3; fl.add(fm);
-  addAnim(g, (tt) => { fl.rotation.y = Math.sin(tt * 1.4) * .3; });
-  banner(g, 'red', 0, ry2 - .2, .78, .5, 1.0);
-  // fenêtres, porte
-  archDoor(g, 0, .05, 2.12, .95, 1.15);
-  stairs(g, 1.5, 3, 0, .05, 2.13);
-  for (const x of [-1.2, 1.2]) { win(g, x, y1 + .5, 1.82, .3, .45); }
-  for (const s of [-1, 1]) { win(g, s * 1.82, y1 + .5, -.4, .3, .45, Math.PI / 2); win(g, s * 1.82, y1 + .5, .5, .3, .45, Math.PI / 2); }
-  for (const x of [-1.5, 1.5]) { torchPost(g, x, 2.3, .8); }
-  if (t >= 1) for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    cy(g, .26, .3, 2.4 + t * .1, 'stone', sx * 2.05, .05, sz * 2.05, 12);
-    cn(g, .38, .8, 'roofSlate', sx * 2.05, 2.45 + t * .1, sz * 2.05, 12).material = dsMat('roofSlate');
-    if (t >= 2) cy(g, .31, .31, .06, 'gold', sx * 2.05, 1.6, sz * 2.05, 12);
-  }
-  if (t >= 2) { bx(g, 3.66, .1, 3.66, 'gold', 0, ry - .15, 0); }
-  smoke(g, 1.2, ry + .9, -1.0); bx(g, .3, .9, .3, 'stone', 1.2, ry - .1, -1.0);
-};
-
 /* ---------------- RESSOURCES ---------------- */
 function goldShine() { return MATS.goldShine || (MATS.goldShine = new THREE.MeshStandardMaterial({ color: lin(0xffc83a), metalness: .35, roughness: .28, emissive: lin(0x8a5c00), emissiveIntensity: .55 })); }
 // rangées de blocs arrondis formant une falaise en gradins
