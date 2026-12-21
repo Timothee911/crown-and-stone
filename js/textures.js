@@ -141,47 +141,21 @@ const TEXDEF = {
     }
     for (let y = 0; y < h; y += 42) { ctx.fillStyle = 'rgba(40,25,5,.22)'; ctx.fillRect(0, y, w, 2); }
   },
-  grass(ctx, w, h) {
-    const R = rng(81); ctx.fillStyle = '#5f9236'; ctx.fillRect(0, 0, w, h);
-    // grandes taches douces (claires et sombres)
-    for (let i = 0; i < 60; i++) {
-      const x = R() * w, y = R() * h, r = 20 + R() * 50, light = R() < .5;
-      const gr = ctx.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, light ? 'rgba(170,215,90,.28)' : 'rgba(40,90,30,.22)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = gr; ctx.fillRect(x - r, y - r, r * 2, r * 2);
-    }
-    // touffes : trois brins en éventail
-    for (let i = 0; i < 2600; i++) {
-      const x = R() * w, y = R() * h, l = 3 + R() * 5, hu = 78 + R() * 30, li = 26 + R() * 30;
-      ctx.strokeStyle = hsl(hu, 45 + R() * 20, li); ctx.lineWidth = 1.2; ctx.lineCap = 'round';
-      for (const a of [-.45, 0, .45]) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.sin(a + (R() - .5) * .3) * l, y - Math.cos(a) * l); ctx.stroke(); }
-    }
-    // reflets clairs et petites fleurs
-    for (let i = 0; i < 500; i++) { ctx.fillStyle = `rgba(215,240,150,${.25 + R() * .3})`; ctx.fillRect(R() * w, R() * h, 1.5, 1.5); }
-    for (let i = 0; i < 40; i++) { ctx.fillStyle = ['#fff7d6', '#ffe36a', '#ffffff'][i % 3]; ctx.beginPath(); ctx.arc(R() * w, R() * h, 1.3, 0, 7); ctx.fill(); }
+  grass(ctx, w, h) { // prairie peinte, assortie au décor
+    const R = rng(81); ctx.fillStyle = '#8a9e40'; ctx.fillRect(0, 0, w, h); ctx.lineCap = 'round';
+    for (let i = 0; i < 60; i++) { ctx.fillStyle = R() < .5 ? 'rgba(188,190,88,.16)' : 'rgba(74,108,40,.14)'; ctx.beginPath(); ctx.ellipse(R() * w, R() * h, 14 + R() * 34, 8 + R() * 16, R() * 3, 0, 7); ctx.fill(); }
+    for (let i = 0; i < 900; i++) { const x = R() * w, y = R() * h; ctx.strokeStyle = R() < .5 ? 'rgba(190,194,96,.35)' : 'rgba(68,100,36,.3)'; ctx.lineWidth = 1.4 + R(); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (R() - .5) * 5, y - 4 - R() * 5); ctx.stroke(); }
   },
-  lawn(ctx, w, h) {
-    TEXDEF.grass(ctx, w, h);
-    ctx.fillStyle = 'rgba(255,255,200,.05)';
-    for (let x = 0; x < w; x += 64) ctx.fillRect(x, 0, 32, h);
+  lawn(ctx, w, h) { TEXDEF.grass(ctx, w, h); },
+  dirt(ctx, w, h) { // terre battue claire
+    const R = rng(91); ctx.fillStyle = '#c2a071'; ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 90; i++) { ctx.fillStyle = R() < .5 ? 'rgba(226,200,152,.22)' : 'rgba(132,100,62,.16)'; ctx.beginPath(); ctx.ellipse(R() * w, R() * h, 8 + R() * 28, 5 + R() * 13, R() * 3, 0, 7); ctx.fill(); }
+    for (let i = 0; i < 70; i++) { const x = R() * w, y = R() * h, r = 1.5 + R() * 3; ctx.fillStyle = 'rgba(96,70,42,.35)'; ctx.beginPath(); ctx.ellipse(x + 1, y + 1.5, r, r * .7, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#d9c4a0'; ctx.beginPath(); ctx.ellipse(x, y, r, r * .7, 0, 0, 7); ctx.fill(); }
   },
-  dirt(ctx, w, h) {
-    const R = rng(91); ctx.fillStyle = '#7a5d3d'; ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 80; i++) {
-      ctx.fillStyle = `rgba(${90 + R() * 60},${70 + R() * 40},${40 + R() * 30},.2)`;
-      ctx.beginPath(); ctx.ellipse(R() * w, R() * h, 6 + R() * 26, 5 + R() * 18, R() * 3, 0, 7); ctx.fill();
-    }
-    speckle(ctx, w, h, 2200, 3, .3, true, 9); speckle(ctx, w, h, 900, 3, .25, false, 10);
-  },
-  cobble(ctx, w, h) {
-    const R = rng(101); ctx.fillStyle = '#4a4540'; ctx.fillRect(0, 0, w, h);
-    const n = 8, s = w / n;
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-      const cx = (x + .5 + (y % 2 ? .5 : 0)) * s, cy = (y + .5) * s;
-      ctx.fillStyle = hsl(36 + R() * 14, 6 + R() * 8, 44 + R() * 20);
-      ctx.beginPath(); ctx.ellipse(cx, cy, s * .46, s * .4, R() * .4, 0, 7); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,.1)'; ctx.beginPath(); ctx.ellipse(cx - 2, cy - 3, s * .3, s * .18, 0, 0, 7); ctx.fill();
-    }
-    speckle(ctx, w, h, 600, 2, .2, true, 11);
+  cobble(ctx, w, h) { // dalles claires irrégulières
+    const R = rng(101); ctx.fillStyle = '#9b835d'; ctx.fillRect(0, 0, w, h); const n = 6, rh = h / n;
+    for (let r = 0; r < n; r++) { const cut = [0, .24 + R() * .1, .5 + R() * .1, .76 + R() * .08, 1], o = (r % 2) * 28; for (let i = 0; i < 4; i++) { const x = cut[i] * w + o, bw = (cut[i + 1] - cut[i]) * w, t = 196 + R() * 36; for (const dx of [0, -w]) { ctx.fillStyle = 'rgba(74,56,32,.45)'; ctx.fillRect(x + dx + 4, r * rh + 5, bw - 5, rh - 5); ctx.fillStyle = `rgb(${t | 0},${t * .94 | 0},${t * .81 | 0})`; ctx.fillRect(x + dx + 2, r * rh + 2, bw - 5, rh - 5); ctx.fillStyle = 'rgba(255,250,230,.4)'; ctx.fillRect(x + dx + 4, r * rh + 3, bw - 10, 2.5); } } }
+    speckle(ctx, w, h, 160, 2, .08, true, 11);
   },
   rock(ctx, w, h) {
     const R = rng(111); ctx.fillStyle = '#7b7770'; ctx.fillRect(0, 0, w, h);
@@ -224,7 +198,7 @@ const TEXMAT = {
   stone: { rough: .93, bump: 1.0 }, sandstone: { rough: .92, bump: .5 }, terra: { rough: .9, bump: .3 }, brick: { rough: .9, bump: 1 }, plaster: { rough: .95, bump: .4 },
   wood: { rough: .85, bump: .8 }, woodDark: { rough: .85, bump: .8 }, roofRed: { rough: .75, bump: 1.0 },
   roofSlate: { rough: .6, bump: 1.0 }, thatch: { rough: 1, bump: 1.2 }, grass: { rough: 1, bump: .0 },
-  lawn: { rough: 1, bump: 0 }, dirt: { rough: 1, bump: 1 }, cobble: { rough: .9, bump: 1.8 }, rock: { rough: .95, bump: 1.4 },
+  lawn: { rough: 1, bump: 0 }, dirt: { rough: 1, bump: .3 }, cobble: { rough: .95, bump: .5 }, rock: { rough: .95, bump: 1.4 },
   sand: { rough: 1, bump: .3 }, field: { rough: 1, bump: .8 }
 };
 const FLAT = {

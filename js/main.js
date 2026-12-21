@@ -88,7 +88,7 @@ function frame(ts) {
   if (selMesh) { const k = 1 + Math.sin(_clock * 4.5) * .025; selMesh.scale.set(k, 1, k); }
   const sk = G.sel && G.sel.kind; glow('wallblk', sk === 'walls'); glow('gateblk', sk === 'gate');
   W.smokeUpdate(dt, G.emit);
-  for (const c of W.clouds) { c.position.x += dt * 1.2; if (c.position.x > 320) c.position.x = -320; }
+  W.sceneUpdate(dt, _clock);
   if (W.dragging) W.updateCamera(); else W.camStep(dt);
   if (UI.armyOn && UI.armyUnit) { UI.armyUnit.userData.update && UI.armyUnit.userData.update(_clock, UI.armyWalk, dt); W.previewDraw(_clock * .55 + .6); }
   // ombres : une image sur deux suffit ; de loin, les petits personnages ont une ombre simplifiée
