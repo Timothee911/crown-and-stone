@@ -3,16 +3,16 @@
    ENTRÉES TACTILES, BOUCLE PRINCIPALE, DÉMARRAGE
    ============================================================ */
 function setupInput(cv) {
-  const ptr = new Map(); let moved = false, t0 = 0, dragGhost = false, gest = null, rot = false;
+  const ptr = new Map(); let moved = false, t0 = 0, dragGhost = false, gest = null, off = null, lt = 0;
   const pt = e => VP.pt(e.clientX, e.clientY);
   cv.addEventListener('contextmenu', e => e.preventDefault());
   cv.addEventListener('pointerdown', e => {
-    cv.setPointerCapture(e.pointerId); const p = pt(e); p.sx = p.x; p.sy = p.y; p.px = p.x; p.py = p.y; ptr.set(e.pointerId, p);
+    try { cv.setPointerCapture(e.pointerId); } catch (_) { } W.goal = null; W.vel.x = W.vel.z = 0; const p = pt(e); p.sx = p.x; p.sy = p.y; p.px = p.x; p.py = p.y; ptr.set(e.pointerId, p);
     if (ptr.size === 1) {
-      moved = false; t0 = performance.now(); rot = e.button === 2 || e.ctrlKey; dragGhost = false;
+      moved = false; t0 = performance.now(); dragGhost = false; lt = t0;
       if (G.mode === 'place') {
         const g = W.groundAt(p.x, p.y), pl = G.place;
-        if (g && pl) { const cx = pl.i + pl.d.size / 2 - HALF - .5, cz = pl.j + pl.d.size / 2 - HALF - .5; if (Math.abs(g.x - cx) < pl.d.size / 2 + 1.2 && Math.abs(g.z - cz) < pl.d.size / 2 + 1.2) dragGhost = true; }
+        if (g && pl) { const cx = pl.i + pl.d.size / 2 - HALF - .5, cz = pl.j + pl.d.size / 2 - HALF - .5; if (Math.abs(g.x - cx) < pl.d.size / 2 + 1.2 && Math.abs(g.z - cz) < pl.d.size / 2 + 1.2) { dragGhost = true; off = { x: g.x - cx, z: g.z - cz }; } }
       }
     } else if (ptr.size === 2) {
       moved = true; const [a, b] = [...ptr.values()];
@@ -26,9 +26,9 @@ function setupInput(cv) {
     if (ptr.size === 1) {
       if (Math.hypot(p.x - p.sx, p.y - p.sy) > 8) moved = true;
       if (!moved) return;
-      if (G.mode === 'place' && dragGhost) { moveGhostTo(p.x, p.y); return; }
+      if (G.mode === 'place' && dragGhost) { moveGhostTo(p.x, p.y, off); return; }
       const g0 = W.groundAt(p.px, p.py), g1 = W.groundAt(p.x, p.y);
-      if (g0 && g1) { V.tx += g0.x - g1.x; V.tz += g0.z - g1.z; W.updateCamera(); }
+      if (g0 && g1) { const mx = g0.x - g1.x, mz = g0.z - g1.z, n = performance.now(), h = Math.max(.008, (n - lt) / 1000); lt = n; V.tx += mx; V.tz += mz; W.vel.x = W.vel.x * .5 + mx / h * .5; W.vel.z = W.vel.z * .5 + mz / h * .5; W.updateCamera(); W.dragging = true; }
     } else if (ptr.size === 2 && gest) {
       const [a, b] = [...ptr.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y), an = Math.atan2(b.y - a.y, b.x - a.x), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
       V.dist *= gest.d / Math.max(10, d);
@@ -39,62 +39,78 @@ function setupInput(cv) {
   });
   const up = e => {
     const p = ptr.get(e.pointerId); if (!p) return; ptr.delete(e.pointerId);
-    if (ptr.size === 0 && !moved && performance.now() - t0 < 700) onTap(p.x, p.y);
+    if (ptr.size === 0) { W.dragging = false; if (performance.now() - lt > 60 || gest) W.vel.x = W.vel.z = 0; const s = Math.hypot(W.vel.x, W.vel.z); if (s > 45) { W.vel.x *= 45 / s; W.vel.z *= 45 / s; } }
+    if (e.type !== 'pointercancel' && ptr.size === 0 && !moved && performance.now() - t0 < 700) onTap(p.x, p.y);
     if (ptr.size === 1) { const r = [...ptr.values()][0]; r.sx = r.x; r.sy = r.y; moved = true; }
     gest = null;
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-  cv.addEventListener('wheel', e => { e.preventDefault(); W.view.dist *= Math.exp(e.deltaY * .0013); W.updateCamera(); }, { passive: false });
+  cv.addEventListener('wheel', e => { // zoom doux vers le pointeur
+    e.preventDefault(); const q = pt(e), V = W.view, g0 = W.goal || V, d1 = clamp((W.goal ? W.goal.dist : V.dist) * Math.exp(clamp(e.deltaY, -240, 240) * .0016), W.MIN_DIST, W.HOME.dist);
+    const at = W.groundAt(q.x, q.y); const k = 1 - d1 / V.dist; W.vel.x = W.vel.z = 0; W.goal = { dist: d1, tx: at ? V.tx + (at.x - V.tx) * k : g0.tx, tz: at ? V.tz + (at.z - V.tz) * k : g0.tz };
+    const r = 19 * (W.HOME.dist - d1) / (W.HOME.dist - W.MIN_DIST); W.goal.tx = clamp(W.goal.tx, W.HOME.tx - r, W.HOME.tx + r); W.goal.tz = clamp(W.goal.tz, W.HOME.tz - r, W.HOME.tz + r);
+  }, { passive: false });
 }
 function onTap(x, y) {
   if (UI.open === 'shop') { UI.closeShop(); return; }
   if (G.mode === 'place') { moveGhostTo(x, y); return; }
   const ent = W.pick(x, y);
-  if (ent) select(ent.kind === 'bld' ? { kind: 'bld', id: ent.id } : { kind: ent.kind }); else deselect();
+  if (G.sel && G.sel.kind === 'unit' && (!ent || ent.kind !== 'bld' && ent.kind !== 'unit')) { const g = W.groundAt(x, y); if (g && Math.max(Math.abs(g.x), Math.abs(g.z)) < HALF + .5) { sendUnits(G.sel.u, g.x, g.z); return; } }
+  if (!ent) { deselect(); return; }
+  if (ent.kind === 'bld') { const b = G.S.blds.find(q => q.id === ent.id); if (b && B[b.type].prod && !b.up && b.level >= 1 && b.stored >= readyAt(b) && collect(b.id) > 0) return; }
+  select(ent.kind === 'bld' ? { kind: 'bld', id: ent.id } : ent.kind === 'unit' ? { kind: 'unit', u: ent.u } : { kind: ent.kind });
 }
 
+/* avance le jeu de dt secondes réelles ; l'horloge réelle fait foi, même onglet masqué */
 function step(dt) {
   const sp = G.S.speed || 1;
   if (sp > 1) {
     const extra = (sp - 1) * dt * 1000;
     allUps().forEach(u => { u.obj.up.end -= extra; });
     G.S.blds.forEach(b => { if (b.q && b.q.length && b.q[0].end) b.q[0].end -= extra; });
+    if (G.S.patrol && !G.S.patrol.back) G.S.patrol.end -= extra; if (G.S.bless) { G.S.bless.end -= extra; G.S.bless.next -= extra; }
   }
-  tick(dt * sp);
+  tick(Math.min(dt, 8 * 3600) * sp);
 }
 
+let _near = false, _fr = 0;
 let _last = performance.now(), _clock = 0, _acc = 0, _save = 0;
+function glow(key, on) { const m = flatMat(key); const k = on ? .16 + Math.sin(_clock * 4) * .07 : 0; m.emissive.setRGB(k * 1.2, k, k * .35); }
 function frame(ts) {
   requestAnimationFrame(frame);
-  const dt = Math.min(.1, (ts - _last) / 1000); _last = ts; _clock += dt; _acc += dt; _save += dt;
-  step(dt);
-  if (G.troopDirty) syncTroops();
-  updateTroops(dt, _clock); G.fx.update(dt);
-  for (const id in G.hold) { const m = G.hold[id].userData.model; if (m.userData.anim) for (const f of m.userData.anim) f(_clock, dt); }
-  for (const id in G.hold) { const sc = G.hold[id].userData.scaf; if (sc && sc.visible) sc.userData.update(_clock, dt); }
+  const dt = Math.min(.1, Math.max(0, (ts - _last) / 1000)); _last = ts; _clock += dt; _acc += dt; _save += dt;
+  const now = Date.now(); step(Math.max(0, (now - G.lastTick) / 1000)); G.lastTick = now;
+  LIFE.update(dt, _clock); G.fx.update(dt); bounceUpdate(dt); W.gateUpdate(dt);
+  for (const id in G.hold) { const u = G.hold[id].userData; if (u.model.userData.anim) for (const f of u.model.userData.anim) f(_clock, dt); if (u.scaf && u.scaf.visible) u.scaf.userData.update(_clock, dt); }
   for (const g of [W.wallGroup, W.gateGroup]) if (g && g.userData.anim) for (const f of g.userData.anim) f(_clock, dt);
+  for (const k in W.wallWork) if (W.wallWork[k].visible) W.wallWork[k].userData.update(_clock, dt);
   if (G.place) { const k = 1 + Math.sin(_clock * 5) * .02; G.place.tile.scale.set(k, k, 1); }
+  if (selMesh) { const k = 1 + Math.sin(_clock * 4.5) * .025; selMesh.scale.set(k, 1, k); }
+  const sk = G.sel && G.sel.kind; glow('wallblk', sk === 'walls'); glow('gateblk', sk === 'gate');
   W.smokeUpdate(dt, G.emit);
   for (const c of W.clouds) { c.position.x += dt * 1.2; if (c.position.x > 320) c.position.x = -320; }
-  W.updateCamera();
+  if (W.dragging) W.updateCamera(); else W.camStep(dt);
   if (UI.armyOn && UI.armyUnit) { UI.armyUnit.userData.update && UI.armyUnit.userData.update(_clock, UI.armyWalk, dt); W.previewDraw(_clock * .55 + .6); }
+  // ombres : une image sur deux suffit ; de loin, les petits personnages ont une ombre simplifiée
+  const near = W.view.dist < 34; if (near !== _near) { _near = near; for (const a of LIFE.all()) shadowLOD(a, near); }
+  W.renderer.shadowMap.needsUpdate = (_fr++ & 1) === 0;
   W.renderer.render(W.scene, W.camera);
   UI.updateLabels();
-  if (_acc > .25) { _acc = 0; UI.hud(); UI.tickSheet(); if (UI.open === 'walls') UI.renderWalls(); }
+  if (_acc > .25) { _acc = 0; UI.hud(); UI.tickSheet(); }
   if (_save > 6) { _save = 0; save(); }
 }
 
 function start(data) {
   const sv = loadSave(data); G.loaded = !!sv; G.S = sv || newState();
   G.S.speed = G.S.speed || 1;
-  VP.update(); const cv = $('#c'); W.init(cv);
+  VP.update(); const cv = $('#c'); W.init(cv); G.fx.init(); W.renderer.shadowMap.autoUpdate = false; W.renderer.shadowMap.needsUpdate = true;
   rebuildOcc(); W.buildWalls(G.S.walls.level); W.buildGate(G.S.gate.level);
   for (const b of G.S.blds) spawnVisual(b);
   collectEmitters(); UI.init(); setupInput(cv);
-  const off = Math.min(8 * 3600, Math.max(0, (Date.now() - G.S.saved) / 1000));
-  G.lastTick = Date.now(); tick(off);
-  syncTroops(); UI.hud();
-  const t = townhall(); W.home();
+  syncFolk(); syncTroops();
+  const off = Math.max(0, (Date.now() - G.S.saved) / 1000); G.lastTick = Date.now(); step(off);
+  if (G.troopDirty) syncTroops(); UI.hud(); W.home();
+  if (G.loaded && off > 60) UI.toast('Bon retour ! Ton domaine a travaillé ' + fmtTime(Math.min(off, 8 * 3600)) + '.', 'good');
   addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
   if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => JSON.parse(JSON.stringify(G.S)));
   requestAnimationFrame(frame);

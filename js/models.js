@@ -292,130 +292,6 @@ BUILD.treasury = (g, L, t) => {
   if (t >= 2) { const d = sp(g, .6, 'gold', 0, 1.7 + t * .12, -.1, 1, .6, 1); d.scale.y = .6; }
 };
 
-/* ---------------- DÉFENSES ---------------- */
-BUILD.cannon = (g, L, t) => {
-  pad(g, 2, 'stone');
-  cy(g, .88, .95, .55, 'stone', 0, .05, 0, 18);
-  merlonsRing(g, .8, .6, 10, 'stone', .3, .26, .16);
-  const c = group(g, 0, .62, 0);
-  // affût
-  for (const s of [-1, 1]) bx(c, .08, .22, .85, 'wood', s * .18, .12, 0);
-  bx(c, .44, .1, .1, 'woodDark', 0, .18, -.3); bx(c, .44, .1, .1, 'woodDark', 0, .18, .25);
-  for (const s of [-1, 1]) { const w = cy(c, .22, .22, .08, 'wood', s * .3, .0, .05, 12); w.rotation.z = Math.PI / 2; w.position.y = .22; const r = cy(c, .225, .225, .02, 'iron', s * .3, 0, .05, 12); r.rotation.z = Math.PI / 2; r.position.y = .22; sp(c, .05, 'iron', s * .35, .22, .05); }
-  const len = 1.0 + t * .06;
-  const bar = group(c, 0, .38, .02);
-  const b = cy(bar, .1, .16, len, 'bronze', 0, 0, 0, 16); b.rotation.x = Math.PI / 2; b.position.z = len / 2 - .2;
-  for (const z of [.0, len * .5 - .2, len - .3]) { const r = cy(bar, .165 - z * .02, .165 - z * .02, .05, 'gold', 0, 0, z, 16); r.rotation.x = Math.PI / 2; r.position.y = .165 * 0 + (t >= 2 ? 0 : 0); r.scale.set(1.05, 1, 1.05); }
-  sp(bar, .17, 'bronze', 0, 0, -.22); const m = cy(bar, .12, .12, .05, 'coal', 0, 0, len - .15, 12); m.rotation.x = Math.PI / 2;
-  bar.rotation.x = -.08;
-  g.userData.muzzle = [0, 1.05, len - .1]; g.userData.fx = 'cannon';
-  for (let i = 0; i < 6; i++) sp(g, .075, 'iron', -.62 + (i % 3) * .15 + (i > 2 ? .07 : 0), .68 + (i > 2 ? .13 : 0), .6 + 0);
-  cy(g, .12, .12, .3, 'wood', .55, .55, -.35, 8);
-  if (t >= 1) { banner(g, 'red', -.6, 1.4, -.5, .28, .6); pole(g, -.6, .55, -.5, .95, .05); }
-};
-BUILD.archer_tower = (g, L, t) => {
-  pad(g, 2, 'stone');
-  const h = 2.5 + t * .35;
-  bx(g, 1.35, h, 1.35, 'stone', 0, .05, 0); bx(g, 1.5, .08, 1.5, 'stone', 0, .05, 0);
-  for (const s of [-1, 1]) bx(g, .06, .35, .04, 'black', s * .3, 1.3, .68);
-  archDoor(g, 0, .05, .69, .4, .7);
-  // plate-forme en bois
-  const y = h + .05;
-  bx(g, 1.8, .14, 1.8, 'wood', 0, y, 0);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { bx(g, .08, .75, .08, 'woodDark', sx * .84, y + .14, sz * .84); }
-  for (const s of [-1, 1]) { bx(g, 1.7, .5, .06, 'wood', 0, y + .14, s * .86); bx(g, .06, .5, 1.7, 'wood', s * .86, y + .14, 0); }
-  // toit
-  pyramid(g, 2.0, .9, 'roofRed', 0, y + .9, 0).material = dsMat('roofRed');
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(g, .08, .12, .08, 'woodDark', sx * .84, y + .78, sz * .84);
-  const a = makeUnit('archer', { static: true }); a.scale.setScalar(.85); a.position.set(.2, y + .14, .3); a.rotation.y = .3; g.add(a);
-  g.userData.muzzle = [.2, y + .6, .5]; g.userData.fx = 'arrow';
-  if (t >= 1) banner(g, 'red', .0, y + .55, .96, .3, .65);
-  if (t >= 2) { merlonsBox(g, 1.6, 1.6, h - .1 + .14, 'stone', .48, .3, .28, .2); }
-};
-BUILD.ballista_tower = (g, L, t) => {
-  pad(g, 2, 'stone');
-  const h = 1.8 + t * .25;
-  cy(g, .7, .8, h, 'stone', 0, .05, 0, 14);
-  cy(g, .86, .86, .14, 'stone', 0, h + .05, 0, 14);
-  merlonsRing(g, .8, h + .19, 10, 'stone', .3, .3, .16);
-  archDoor(g, 0, .05, .78, .36, .6);
-  const b = makeUnit('ballista', { static: true }); b.scale.setScalar(.7); b.position.set(0, h + .2, 0); g.add(b);
-  g.userData.muzzle = [0, h + .6, .6]; g.userData.fx = 'bolt';
-  if (t >= 1) banner(g, 'blue', .0, h - .1, .78, .26, .55);
-};
-BUILD.bombard = (g, L, t) => {
-  pad(g, 2, 'stone');
-  cy(g, .88, .95, .45, 'stone', 0, .05, 0, 18);
-  bx(g, 1.1, .2, 1.1, 'woodDark', 0, .5, 0);
-  const b = group(g, 0, .85, -.1); b.rotation.x = -1.0;
-  const barrel = cy(b, .32, .4, 1.1 + t * .05, 'iron', 0, -.2, 0, 16);
-  for (const y of [-.05, .25, .5]) { const r = cy(b, .43, .43, .06, 'steel', 0, y, 0, 16); r.scale.set(1.0 - (y > .4 ? .12 : 0), 1, 1.0 - (y > .4 ? .12 : 0)); }
-  cy(b, .24, .24, .05, 'coal', 0, .88 + t * .05, 0, 14);
-  g.userData.muzzle = [0, 1.55, .35]; g.userData.fx = 'mortar';
-  for (let i = 0; i < 6; i++) sp(g, .11, 'rock', -.6 + (i % 3) * .2, .6 + (i > 2 ? .17 : 0), .65, 1, 1, 1);
-  barrel_(g, .6, .5, -.3);
-  if (t >= 2) banner(g, 'red', -.7, 1.5, -.4, .26, .55);
-};
-function barrel_(g, x, y, z) { barrel(g, x, y, z, 1.1); }
-BUILD.trebuchet = (g, L, t) => {
-  pad(g, 3, 'dirt');
-  bx(g, 2.0, .12, .8, 'woodDark', 0, .06, .0);
-  for (const s of [-1, 1]) {
-    beam(g, [s * .6, .1, -.35], [s * .1, 2.0, 0], .12, 'wood'); beam(g, [s * .6, .1, .35], [s * .1, 2.0, 0], .12, 'wood');
-    bx(g, .1, .1, 1.1, 'woodDark', s * .66, .05, 0);
-  }
-  cy(g, .07, .07, .5, 'iron', 0, 1.9, 0, 8).rotation.z = Math.PI / 2;
-  const arm = group(g, 0, 2.0, 0); arm.rotation.x = .55;
-  bx(arm, .12, .12, 2.6 + t * .1, 'wood', 0, -.06, .5 + t * .05);
-  const cw = bx(arm, .6, .6, .5, 'stone', 0, -.95, -.65); cw.position.y = -.65;
-  for (const s of [-1, 1]) beam(arm, [s * .22, .05, -.65], [s * .2, -.3, -.65], .04, 'iron');
-  sp(arm, .16, 'rock', 0, -.2, 1.85 + t * .1);
-  cy(arm, .01, .01, .9, 'leather', 0, -.35, 1.85 + t * .1, 4).rotation.x = .3;
-  g.userData.arm = arm; g.userData.fx = 'trebuchet'; g.userData.muzzle = [0, 3, 2.5];
-  for (let i = 0; i < 4; i++) sp(g, .18, 'rock', -1.1 + (i % 2) * .4, .2 + Math.floor(i / 2) * .3, 1.1, 1, 1, 1);
-  if (t >= 2) banner(g, 'red', 1.3, 1.6, 1.0, .3, .6), pole(g, 1.3, 0, 1.0, 1.7, .06);
-};
-BUILD.oil = (g, L, t) => {
-  pad(g, 2, 'stone');
-  cy(g, .85, .9, .35, 'stone', 0, .05, 0, 14);
-  const ring = cy(g, .5, .5, .16, 'coal', 0, .4, 0, 12);
-  for (let i = 0; i < 5; i++) { const a = i * 1.25; sp(g, .08, 'coalGlow', Math.cos(a) * .22, .5, Math.sin(a) * .22); }
-  for (let i = 0; i < 3; i++) { const a = i * 2.09; beam(g, [Math.cos(a) * .55, .4, Math.sin(a) * .55], [0, 1.25, 0], .06, 'iron'); }
-  const c = cy(g, .42, .3, .46, 'iron', 0, .65, 0, 16); sp(g, .44, 'iron', 0, 1.1, 0, 1, .12, 1);
-  cy(g, .4, .4, .02, 'black', 0, 1.1, 0, 16);
-  for (let k = 0; k < 3; k++) { const ring2 = cy(g, .44 - k * .02, .44 - k * .02, .04, 'steel', 0, .78 + k * .1, 0, 16); }
-  flame(g, 0, .45, .0, .9);
-  barrel(g, .72, .3, .3, 1.1); barrel(g, .55, .3, .65, 1.1);
-  bx(g, .03, .55, .03, 'woodDark', -.62, .38, .28).rotation.z = .4;
-  if (t >= 2) torchPost(g, -.65, -.45, .9);
-};
-BUILD.spikes = (g, L, t) => {
-  pad(g, 2, 'dirt');
-  bx(g, 1.7, .04, 1.7, 'black', 0, .03, 0);
-  for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) {
-    const c = cn(g, .045, .5 + ((i * 7 + j * 3) % 3) * .04, 'wood', -.65 + i * .26, .05, -.65 + j * .26, 5);
-    c.rotation.z = ((i + j) % 3 - 1) * .08; c.material = mat('wood');
-  }
-  for (let i = 0; i < 3 + t; i++) { const p = bx(g, 1.6, .06, .26, 'wood', .0, .62, .5 - i * .28 + .15); p.rotation.z = (i % 2 ? .04 : -.04); p.position.y = .65; }
-  for (const sx of [-1, 1]) bx(g, .08, .6, 1.7, 'woodDark', sx * .85, .0, 0);
-};
-BUILD.watchtower = (g, L, t) => {
-  pad(g, 2, 'stone');
-  const hs = [1.5, 1.4 + t * .15, 1.4 + t * .15];
-  let y = .05; const ws = [1.25, 1.05, .9];
-  hs.forEach((h, i) => { bx(g, ws[i], h, ws[i], 'stone', 0, y, 0); bx(g, ws[i] + .1, .06, ws[i] + .1, 'stone', 0, y + h - .03, 0); y += h; });
-  for (let i = 0; i < 3; i++) bx(g, .05, .3, .03, 'black', 0, .6 + i * 1.5, ws[i] / 2 + .02);
-  archDoor(g, 0, .05, .64, .36, .65);
-  bx(g, 1.5, .12, 1.5, 'wood', 0, y, 0);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(g, .08, .5, .08, 'woodDark', sx * .68, y + .12, sz * .68);
-  for (const s of [-1, 1]) { bx(g, 1.4, .08, .05, 'woodDark', 0, y + .45, s * .68); bx(g, .05, .08, 1.4, 'woodDark', s * .68, y + .45, 0); }
-  cy(g, .26, .15, .22, 'iron', 0, y + .12, 0, 10);
-  const fl = flame(g, 0, y + .35, 0, 1.7);
-  banner(g, 'red', .6, y + .6, .0, .22, .5, Math.PI / 2);
-  pole(g, .6, y + .12, 0, .62, .04);
-  if (t >= 2) torchPost(g, -.65, .68, .6);
-};
-
 /* ---------------- MILITAIRE ---------------- */
 BUILD.barracks = (g, L, t) => {
   pad(g, 4, 'dirt');
@@ -518,7 +394,7 @@ BUILD.academy = (g, L, t) => {
   bx(g, 1.55, .05, .05, 'wood', .98, .4, 1.8); bx(g, 3.4, .05, .05, 'wood', 0, .4, 0);
   for (const s of [-1, 1]) bx(g, .05, .05, 1.8, 'wood', s * 1.7, .4, .9);
   dummy2(g, -1.05, .95, .4); if (t >= 2) dummy2(g, 1.15, 1.2, -.3);
-  const k = makeUnit('knight', { static: true }); k.scale.setScalar(.95); k.position.set(-.45, .07, 1.15); k.rotation.y = -1.9; g.add(k);
+  const k = makeUnit('knight', { static: true }); k.scale.setScalar(1.45); k.position.set(-.45, .07, 1.15); k.rotation.y = -1.9; g.add(k);
   rack(g, .75, H.fz + .08, 0, 5);
   // bannières accrochées en façade
   for (const x of [-1.75, 1.25]) { bx(g, .05, .05, .3, 'iron', x, 1.42, H.fz + .15); banner(g, 'blue', x, 1.42, H.fz + .3, .32, .7); }
@@ -547,9 +423,10 @@ BUILD.stable = (g, L, t) => {
   for (let i = 0; i <= 7; i++) { const x = px0 + i * (px1 - px0) / 7; bx(g, .08, .62, .08, 'woodDark', x, 0, pz1); }
   for (let i = 1; i <= 3; i++) { const z = pz0 + i * (pz1 - pz0) / 4; bx(g, .08, .62, .08, 'woodDark', px0, 0, z); bx(g, .08, .62, .08, 'woodDark', px1, 0, z); }
   for (const yy of [.25, .5]) { bx(g, 1.5, .05, .05, 'wood', -1.0, yy, pz1); bx(g, 1.5, .05, .05, 'wood', 1.0, yy, pz1); for (const x of [px0, px1]) bx(g, .05, .05, pz1 - pz0, 'wood', x, yy, (pz0 + pz1) / 2); }
-  const h1 = buildHorse({ coat: 'horse' }); h1.scale.setScalar(1.0); h1.position.set(-.8, 0, .75); h1.rotation.y = .9; g.add(h1);
-  const h2 = buildHorse({ coat: 'horseWhite' }); h2.scale.setScalar(1.0); h2.position.set(.75, 0, 1.0); h2.rotation.y = -1.3; g.add(h2);
-  if (t >= 1) { const h3 = buildHorse({ coat: 'horse' }); h3.scale.setScalar(.95); h3.position.set(-.1, 0, 1.35); h3.rotation.y = 2.6; g.add(h3); }
+  const h1 = buildHorse({ coat: 'horse' }); h1.scale.setScalar(1.3); h1.position.set(-.8, 0, .75); h1.rotation.y = .9; g.add(h1);
+  const h2 = buildHorse({ coat: 'horseWhite' }); h2.scale.setScalar(1.3); h2.position.set(.75, 0, 1.0); h2.rotation.y = -1.3; g.add(h2);
+  if (t >= 1) { const h3 = buildHorse({ coat: 'horse' }); h3.scale.setScalar(1.2); h3.position.set(-.1, 0, 1.35); h3.rotation.y = 2.6; g.add(h3); }
+  addAnim(g, (tt, dt) => { h1.userData.update(tt, false, dt || .016); h2.userData.update(tt + 7, false, dt || .016); });
   // abreuvoir posé au sol contre la clôture
   bx(g, .9, .28, .3, 'wood', -1.15, 0, 1.55); bx(g, .82, .03, .22, 'water', -1.15, .24, 1.55);
   // râtelier à foin
@@ -583,7 +460,7 @@ BUILD.archery = (g, L, t) => {
   }
   // archers sur la ligne de tir
   const na = t >= 2 ? 3 : 1;
-  for (let i = 0; i < na; i++) { const a = makeUnit('archer', { static: true }); a.scale.setScalar(.85); a.position.set(.3, 0, lanes[i % lanes.length] + .12); a.rotation.y = -Math.PI / 2; g.add(a); }
+  for (let i = 0; i < na; i++) { const a = makeUnit('archer', { static: true }); a.scale.setScalar(1.45); a.position.set(.3, 0, lanes[i % lanes.length] + .12); a.rotation.y = -Math.PI / 2; g.add(a); }
   // ligne de tir : petite barrière
   for (const z of [-1.6, -.55, .55, 1.6]) bx(g, .06, .4, .06, 'woodDark', .62, 0, z);
   bx(g, .04, .04, 3.2, 'wood', .62, .33, 0);

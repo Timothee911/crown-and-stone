@@ -125,6 +125,7 @@
         <span class="cp-name">Ton domaine</span>
         <span class="cp-lv"><svg class="ico"><use href="#i-wall"/></svg>Ville niveau <b id="hdvNum">1</b></span>
         <span class="cp-bar"><span id="cityBar"></span></span>
+        <span class="cp-pw" title="Puissance"><svg class="ico"><use href="#i-sword"/></svg><b id="power">0</b></span>
       </button>
     </div>
     <div id="res">
@@ -140,6 +141,8 @@
 
   <nav id="dock">
     <button id="btnBuild" class="hammerbtn" aria-label="Construire"><svg class="ico"><use href="#i-hammer2"/></svg><em id="wk" title="Ouvriers libres">2/2</em></button>
+    <button id="btnArmy" class="sidebtn" aria-label="Armée" hidden><svg class="ico"><use href="#i-sword"/></svg><em id="armyN">0</em></button>
+    <button id="btnCollect" class="sidebtn gold" aria-label="Tout récolter" hidden><svg class="ico"><use href="#i-chest"/></svg><em id="colN">0</em></button>
   </nav>
 
   <section id="sheet" class="sheet" hidden></section>
@@ -174,6 +177,7 @@
 <script src="js/units.js"></script>
 <script src="js/models.js"></script>
 <script src="js/world.js"></script>
+<script src="js/life.js"></script>
 <script src="js/game.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>

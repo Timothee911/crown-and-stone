@@ -484,7 +484,7 @@ function buildBallista(opts) {
   };
   // paramètre : l'arc se tend quand la corde recule
   const baseUpdate = g.userData.update;
-  g.userData.update = (t, moving, dt) => { baseUpdate(t, moving, dt); const dw = _lerp(0, 1, 0); };
+  let roll = 0; g.userData.update = (t, moving, dt) => { baseUpdate(t, moving, dt); if (moving) { roll += (dt || 0) * 1.35; wl.rotation.x = wr.rotation.x = roll; } };
   g.userData.act = () => { nextT = -1; };
   return unitFinish(g, opts);
 }
@@ -532,9 +532,63 @@ function buildWorker(seed) {
   return unit;
 }
 
+/* =================== HABITANT / OUVRIER MOBILE =================== */
+const FOLK = [
+  { tunic: 'peasant', jerkin: 'brown', hose: 'hose', hat: 'straw' },
+  { tunic: 'gambesonBlue', jerkin: 'leather', hose: 'hoseDark', hat: 'brown' },
+  { tunic: 'tunicGreen', jerkin: 'brown', hose: 'hose', hat: 'straw' },
+  { tunic: 'red', jerkin: 'leather', hose: 'hoseDark', hat: 'brown' },
+  { tunic: 'cloth', jerkin: 'brown', hose: 'hoseDark', hat: 'straw' }
+];
+function buildFolk(opts) {
+  const V = FOLK[(opts.look || 0) % FOLK.length], builder = !!opts.builder;
+  const { root, J } = buildHuman({ hose: V.hose, boot: 'brown', tunic: V.tunic, sleeve: V.tunic, jerkin: V.jerkin, collar: null });
+  const unit = new THREE.Group(); unit.add(root); root.scale.setScalar(U_SCALE);
+  faceHead(J.head, 'skin');
+  cy(J.head, .17, .17, .018, V.hat, 0, .2, 0, 14); stretch(sp(J.head, .105, V.hat, 0, .21, 0), 1, .7, 1); cy(J.head, .108, .108, .022, builder ? 'red' : 'white', 0, .235, 0, 14);
+  if (builder) bx(J.hips, .3, .4, .02, 'cloth', 0, .1, .15);
+  const hm = group(J.spine, 0, 0, 0); hm.visible = builder;
+  if (builder) { cy(hm, .024, .024, .5, 'wood', 0, -.2, 0, 6); bx(hm, .12, .12, .24, 'iron', 0, -.48, 0); }
+  // marchandises portées sur l'épaule ou dans les bras
+  const load = {}; const L = (k, f) => { const g = group(J.spine, 0, .36, .3); f(g); g.visible = false; load[k] = g; };
+  if (!builder) {
+    L('wood', g => { for (const [x, y] of [[0, 0], [0, .13], [0, .26]]) log(g, .065, .75, 'wood', x, y, y === .13 ? .08 : 0, 'x', 8); });
+    L('stone', g => { const b = bx(g, .34, .26, .26, 'stone', 0, -.04, .02); b.rotation.y = .1; });
+    L('wheat', g => { stretch(cy(g, .15, .09, .5, 'hay', 0, -.12, .02, 10), 1.2, 1, 1); cy(g, .12, .12, .05, 'rope', 0, .08, .02, 10); });
+    L('gold', g => { bx(g, .4, .2, .26, 'woodDark', 0, -.04, .02); bx(g, .42, .05, .28, 'gold', 0, .14, .02); for (let i = 0; i < 4; i++) sp(g, .05, 'gold', -.12 + i * .08, .2, .02 + (i % 2) * .05); });
+  }
+  const ph = Math.random() * 6; let phase = 0, k = 0, last = 0, w = 0;
+  const Tr = new THREE.Vector3(), Tl = new THREE.Vector3(), hR = new THREE.Vector3(-1, -.4, -.5), hL = new THREE.Vector3(1, -.4, -.5);
+  const up = new THREE.Vector3(0, 1, .35).normalize(), dn = new THREE.Vector3(0, -.35, 1).normalize(), rest = new THREE.Vector3(0, .5, .85).normalize(), bd = new THREE.Vector3(), md = new THREE.Vector3(0, -1, 0);
+  unit.userData.setLoad = r => { unit.userData.carry = r; for (const q in load) load[q].visible = q === r; };
+  unit.userData.update = (t, moving, dt) => {
+    dt = dt || .016; k += ((moving ? 1 : 0) - k) * Math.min(1, dt * 7); phase += dt * 5.4 * (moving ? 1 : k);
+    locomote(J, phase, k, t, ph);
+    const work = unit.userData.work && !moving; w += ((work ? 1 : 0) - w) * Math.min(1, dt * 5);
+    const c = (t * 1.25 + ph) % 1, lift = _ss(0, .55, c) * (1 - _ss(.6, .68, c));
+    if (work && c > .66 && last <= .66 && unit.userData.hit) unit.userData.hit(); last = c;
+    if (w > .02) { J.spine.rotation.x += w * (.18 - lift * .14); J.head.rotation.x += .2 * w; }
+    if (unit.userData.carry) { Tr.set(-.17, .3, .36); Tl.set(.17, .3, .36); J.spine.rotation.x -= .06; }
+    else { Tr.set(-.27, .06, .04 + Math.sin(phase) * .16 * k); Tl.set(.27, .06, .04 - Math.sin(phase) * .16 * k); if (builder) Tr.set(-.27, .2, .26 + Math.sin(phase) * .05 * k); }
+    if (w > .02) { Tr.lerp(_a.set(-.2, .22 + lift * .55, .46 - lift * .28), w); Tl.lerp(_z.set(.18, .16, .4), w); }
+    ikArm(J.arm[-1], Tr, hR); ikArm(J.arm[1], Tl, hL);
+    if (builder) { bd.copy(dn).lerp(up, lift); if (w < 1) bd.lerp(rest, 1 - w); hm.position.copy(Tr); hm.quaternion.setFromUnitVectors(md, bd.normalize()); }
+  };
+  return unitFinish(unit, opts);
+}
+
+const _rawUnit = (type, opts) => ({ knight: buildKnight, cavalry: buildCavalry, archer: buildArcher, ballista: buildBallista, folk: buildFolk })[type](opts);
+// joue tous les gestes d'une troupe pour repérer les membres mobiles
+function playUnit(u, check) {
+  const f = u.userData.update; if (!f) return;
+  if (u.userData.setLoad) for (const r of RES) { u.userData.setLoad(r); f(0, false, .1); check(); }
+  for (let t = 0; t < 26; t += .1) { u.userData.work = t > 20; f(t, false, .1); check(); }
+  for (let t = 30; t < 33; t += .1) { f(t, true, .1); check(); }
+}
 function makeUnit(type, opts) {
   opts = opts || {};
-  const u = ({ knight: buildKnight, cavalry: buildCavalry, archer: buildArcher, ballista: buildBallista })[type](opts);
+  const u = _rawUnit(type, opts);
+  bake(u, 'u:' + type + JSON.stringify(opts), () => _rawUnit(type, opts), playUnit);
   u.userData.type = type; u.userData.ph = Math.random() * 6;
   return u;
 }

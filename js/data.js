@@ -74,31 +74,31 @@ def({ id: 'treasury', name: 'Trésorerie', cat: 'sto', size: 3, hdv: 4, c: 130, 
 def({ id: 'siege', name: 'Atelier de siège', cat: 'mil', size: 4, hdv: 4, c: 160, trains: 'ballista', count: [[4, 1], [10, 2]],
   desc: "Charpentiers et forgerons y assemblent les balistes, d'énormes arbalètes sur roues." });
 
-def({ id: 'forge', name: 'Forge', cat: 'sup', size: 3, hdv: 5, c: 200, future: "L'amélioration des armes et armures arrivera dans une prochaine version.",
-  desc: "Le forgeron bat le fer sur son enclume. Son atelier servira à améliorer l'équipement des troupes." });
-def({ id: 'infirmary', name: 'Infirmerie', cat: 'sup', size: 3, hdv: 6, c: 220, future: "Les soins arriveront avec le mode combat.",
-  desc: "Les guérisseurs y soigneront les blessés après les batailles." });
+def({ id: 'forge', name: 'Forge', cat: 'sup', size: 3, hdv: 5, c: 200, fx: L => ['Vie et dégâts des troupes', '+' + 4 * L + ' %'],
+  desc: "Le forgeron bat le fer sur son enclume. Armes et armures mieux trempées : toutes tes troupes gagnent en vie et en dégâts." });
+def({ id: 'infirmary', name: 'Infirmerie', cat: 'sup', size: 3, hdv: 6, c: 220, fx: L => ['Temps d\'entraînement', '−' + 3 * L + ' %'],
+  desc: "Les guérisseurs remettent vite les recrues sur pied : tes troupes s'entraînent plus rapidement." });
 def({ id: 'banners', name: 'Étendards', cat: 'dec', size: 1, hdv: 6, c: 40, maxLevel: 1, count: [[6, 6]], decor: true,
-  desc: "Deux mâts et des bannières aux couleurs du royaume." });
-def({ id: 'market', name: 'Marché', cat: 'sup', size: 4, hdv: 7, c: 300, future: "Les échanges de ressources arriveront dans une prochaine version.",
-  desc: "Étals, tonneaux et marchands venus de tout le royaume." });
-def({ id: 'chapel', name: 'Chapelle', cat: 'sup', size: 3, hdv: 8, c: 380, count: [[8, 1]], future: "Les bénédictions arriveront dans une prochaine version.",
-  desc: "Un petit sanctuaire de pierre avec son clocher, pour la paix de tes habitants." });
-def({ id: 'well', name: 'Puits', cat: 'sup', size: 2, hdv: 8, c: 150, count: [[8, 2], [11, 3]], future: "Simple ornement utile pour l'instant.",
-  desc: "Un puits de pierre, avec sa poulie et son seau." });
+  desc: "Deux mâts et des bannières aux couleurs du royaume. Chaque décoration rend le domaine plus agréable : +2 % de production." });
+def({ id: 'market', name: 'Marché', cat: 'sup', size: 4, hdv: 7, c: 300, trade: true, fx: L => ['Taux de change', Math.round(marketRate(L) * 100) + ' %'],
+  desc: "Étals, tonneaux et marchands venus de tout le royaume. Échange une ressource contre une autre." });
+def({ id: 'chapel', name: 'Chapelle', cat: 'sup', size: 3, hdv: 8, c: 380, count: [[8, 1]], bless: true, fx: L => ['Bénédiction', '+50 % · ' + blessMin(L) + ' min'],
+  desc: "Un petit sanctuaire de pierre avec son clocher. Sa bénédiction augmente toute la production pendant quelques minutes." });
+def({ id: 'well', name: 'Puits', cat: 'sup', size: 2, hdv: 8, c: 150, count: [[8, 2], [11, 3]], fx: L => ['Production de blé', '+' + 2 * L + ' %'],
+  desc: "Un puits de pierre, avec sa poulie et son seau. Il irrigue les champs : tes fermes produisent plus." });
 def({ id: 'fountain', name: 'Fontaine', cat: 'dec', size: 3, hdv: 8, c: 200, maxLevel: 1, count: [[8, 2]], decor: true,
-  desc: "Une fontaine de pierre à deux vasques." });
+  desc: "Une fontaine de pierre à deux vasques. Chaque décoration rend le domaine plus agréable : +2 % de production." });
 def({ id: 'garden', name: 'Jardin', cat: 'dec', size: 3, hdv: 9, c: 220, maxLevel: 1, count: [[9, 2]], decor: true,
-  desc: "Haies taillées, rosiers et petits arbres." });
+  desc: "Haies taillées, rosiers et petits arbres. Chaque décoration rend le domaine plus agréable : +2 % de production." });
 def({ id: 'statue', name: 'Statue du roi', cat: 'dec', size: 2, hdv: 10, c: 400, maxLevel: 1, count: [[10, 1]], decor: true,
-  desc: "Un chevalier de pierre veille sur le domaine." });
+  desc: "Un chevalier de pierre veille sur le domaine. Chaque décoration rend le domaine plus agréable : +2 % de production." });
 
 // Pseudo-définitions pour les remparts et la porte
 const SPECIAL = {
   walls: { id: 'walls', name: 'Remparts', hdv: 1, c: 60, tfac: 1.2, maxLevel: MAX_HDV,
-    desc: "Les remparts qui entourent ton domaine. Ils changent de matériau en montant de niveau." },
+    desc: "Les remparts qui entourent ton domaine. Plus ils sont solides, plus les habitants travaillent l'esprit tranquille : +2 % de production par niveau." },
   gate: { id: 'gate', name: 'Porte renforcée', hdv: 1, c: 50, tfac: 1.2, maxLevel: MAX_HDV,
-    desc: "La porte du domaine, renforcée de bandes de fer. Elle gagne herse et acier en montant de niveau." }
+    desc: "La porte du domaine, renforcée de bandes de fer. C'est par elle que partent les patrouilles : +5 % de butin par niveau." }
 };
 
 const UNITS = {
@@ -154,11 +154,12 @@ function prodCap(d, L) { return prodRate(d, L) * 480; }
 function hdvCap(L) { return Math.round(400 * Math.pow(1.5, L - 1)); }
 function storeCap(L) { return Math.round(500 * Math.pow(1.5, L - 1)); }
 function housingCap(L) { return 12 + 6 * (L - 1); }
-function defStat(d, key, L) {
-  const k = { dmg: 1.18, hp: 1.2 }[key] || 1;
-  return Math.round(d[key] * Math.pow(k, L - 1));
-}
-function unitStat(u, key, L) { return Math.round(u[key] * (1 + 0.15 * (L - 1))); }
+function unitStat(u, key, L) { return Math.round(u[key] * (1 + 0.15 * (L - 1)) * (typeof G !== 'undefined' && G.S ? forgeMult() : 1)); }
+function unitPower(u, L) { return Math.round(Math.sqrt(unitStat(u, 'hp', L) * unitStat(u, 'dmg', L))); }
+function marketRate(L) { return .5 + .03 * (L - 1); }
+function blessMin(L) { return 9 + L; }
+const BLESS_WAIT = 3600;                       // une bénédiction par heure
+const PATROLS = [[120, 1], [600, .9], [1800, .75]];   // [durée en secondes, rendement]
 function wallHp(L) { return Math.round(800 * Math.pow(1.22, L - 1)); }
 
 function fmtNum(n) {

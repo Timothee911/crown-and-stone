@@ -364,3 +364,42 @@ button:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
 .vp-short .lu-stats span { padding: 2px 4px; font-size: 10.5px; }
 .vp-short .lu-sub { margin-bottom: 0; }
 .vp-short .lu-main { padding-top: 10px; }
+
+/* ---------- Boutons annexes, puissance, vols de ressources ---------- */
+.cp-pw { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: #ffd9a0; }
+.cp-pw .ico { width: 12px; height: 12px; } .cp-pw b { font-variant-numeric: tabular-nums; color: #ffe8c4; }
+.cp-pw.up b { animation: pwup .7s ease-out; } @keyframes pwup { 30% { transform: scale(1.35); color: #a6f0a0; } }
+.cp-pw b { display: inline-block; }
+#dock { display: flex; align-items: flex-end; gap: 20px; }
+.sidebtn { position: relative; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: radial-gradient(circle at 50% 30%, #e0705a, #a63128 58%, #6d1b17); border: 3px solid #e9c46a; box-shadow: 0 0 0 2px #6a4a12, 0 5px 0 rgba(0,0,0,.35), 0 8px 14px rgba(0,0,0,.4), inset 0 2px 5px rgba(255,255,255,.35); }
+.sidebtn.gold { background: radial-gradient(circle at 50% 30%, #8fdc86, #3f9a4b 58%, #226030); }
+.sidebtn .ico { width: 28px; height: 28px; filter: drop-shadow(0 2px 1px rgba(0,0,0,.45)); }
+.sidebtn:active { transform: translateY(2px) scale(.96); }
+.sidebtn em { position: absolute; top: -7px; right: -9px; min-width: 22px; height: 20px; padding: 0 6px; border-radius: 10px; background: linear-gradient(#fff, #dfe7f2); color: #2a1a10; font: 800 12px/20px var(--f-body); text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,.45); }
+.fly { position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; z-index: 8; will-change: transform; } .fly .ico { width: 28px; height: 28px; filter: drop-shadow(0 2px 2px rgba(0,0,0,.5)); }
+.rtile.hit { animation: rhit .4s ease-out; } @keyframes rhit { 35% { transform: scale(1.12); border-color: #ffe08a; box-shadow: 0 0 14px rgba(255,214,110,.7); } }
+.wl.train-l { display: grid; gap: 3px; background: rgba(14,27,46,.9); border: 1px solid rgba(143,198,255,.6); border-radius: 9px; padding: 3px 9px 5px; font-weight: 700; font-size: 13px; white-space: nowrap; box-shadow: 0 3px 8px rgba(0,0,0,.45); }
+.train-l .tq { display: flex; align-items: center; gap: 5px; } .train-l .tq > .ico { width: 13px; height: 13px; color: #8fc6ff; }
+.train-l .tb { height: 4px; border-radius: 2px; background: #0a121c; overflow: hidden; } .train-l .tb > span { display: block; height: 100%; background: linear-gradient(90deg, #5aa3f0, #b8dcff); }
+.bubble.full { background: radial-gradient(circle at 35% 30%, #ffe3dc, #f0b0a2 70%); border-color: #d2503f; } .bubble.full::after { background: #f0b0a2; border-color: #d2503f; }
+.bubble.chest { width: 58px; height: 58px; background: radial-gradient(circle at 35% 30%, #fff3c4, #f0c04e 70%); box-shadow: 0 0 22px rgba(255,214,90,.85), 0 4px 10px rgba(0,0,0,.45); color: #6b3f10; } .bubble.chest .ico { width: 36px; height: 36px; } .bubble.chest::after { background: #f0c04e; }
+/* entraînement, marché, patrouille */
+.ucard.train { grid-template-columns: 74px 1fr; align-items: center; } .ucard.train > .tr-btns, .ucard.train > .queue, .ucard.train > .tr-ft { grid-column: 1 / -1; }
+.tr-pic { width: 74px; height: 88px; object-fit: contain; border-radius: 10px; background: radial-gradient(circle at 50% 30%, #4d6f9c, #1c2c42); }
+.tr-in { display: grid; gap: 5px; justify-items: start; } .tr-st { display: flex; flex-wrap: wrap; gap: 3px 10px; font-size: 13.5px; font-weight: 700; } .tr-st .ico { width: 13px; height: 13px; vertical-align: -2px; }
+.tr-btns { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 8px; } .ucard .tr-btns { margin-top: 0; } .tr-ft b { color: var(--parch); }
+.qslot { position: relative; width: 44px; height: 52px; border-radius: 9px; background: linear-gradient(#2b3d56, #17222f); border: 1px solid #3f566f; overflow: hidden; }
+.qslot img { width: 100%; height: 100%; object-fit: contain; display: block; } .qslot.now { width: 58px; border-color: var(--brass); }
+.qslot b { position: absolute; left: 0; right: 0; bottom: 1px; text-align: center; font-size: 11.5px; text-shadow: 0 1px 2px #000, 0 0 3px #000; } .qslot .qp { position: absolute; left: 0; bottom: 0; height: 16px; background: rgba(214,173,79,.65); }
+.qslot i { position: absolute; top: 1px; right: 2px; width: 15px; height: 15px; border-radius: 50%; background: rgba(150,40,32,.95); font: 700 12px/14px var(--f-body); }
+.q-empty { font-size: 13px; color: var(--muted); font-style: italic; }
+.mk-row { display: flex; align-items: center; gap: 8px; } .mk-row > span { flex: 1; font-size: 14.5px; color: #cfd5da; }
+.mk-r { width: 44px; height: 40px; border-radius: 10px; background: #10181f; border: 1px solid #33414f; display: grid; place-items: center; opacity: .65; } .mk-r .ico { width: 26px; height: 26px; } .mk-r.on { opacity: 1; border: 2px solid var(--brass); background: #2c2a1a; }
+.mk-go, .pt-go { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .mk-go .btn, .pt-go .btn { flex-direction: column; gap: 2px; padding: 7px 4px 8px; } .pt-go .chips { gap: 2px 7px; } .pt-go .chip, .mk-go .chip { font-size: 12.5px; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 12px; background: #0f161e; border: 1px solid #2d3a47; } .seg button { padding: 9px 6px; border-radius: 9px; font-weight: 700; font-size: 14.5px; color: var(--muted); } .seg button.on { background: linear-gradient(#e6c066, #b88c32); color: #26190a; }
+.tip { display: flex; gap: 8px; align-items: center; margin-top: 10px; padding: 8px 10px; border-radius: 10px; background: rgba(90,163,240,.13); border: 1px solid rgba(143,198,255,.35); font-size: 14px; color: #cfe6ff; } .tip .ico { width: 18px; height: 18px; }
+.armybar .pw { color: #ffd9a0; font-size: 17px; } .sh-thumb.unit { background: radial-gradient(circle at 50% 30%, #4d6f9c, #1c2c42); }
+@media (prefers-reduced-motion: reduce) { .bubble, .rtile.hit, .cp-pw.up b { animation: none; } }
+#toasts { z-index: 12; } #toasts.left { right: min(410px, 51%); }
+.stage canvas { object-fit: cover; } .vp-short .stage { aspect-ratio: 6 / 3.5; } .stage { background: radial-gradient(circle at 50% 35%, #41689a, #1a2a40 75%); }
+.bc-foot .chips { max-width: 100%; justify-content: flex-start; gap: 2px 7px; } .bcard .chip { font-size: 12.5px; } .bcard .chip .ico { width: 14px; height: 14px; }

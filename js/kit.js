@@ -216,3 +216,60 @@ function tube(p, a, b, r1, r2, m, seg) {
   o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), vb.clone().sub(va).normalize());
   p.add(o); return o;
 }
+
+/* ============================================================
+   OPTIMISATION : fusion automatique des pièces fixes
+   Un modèle est fait de centaines de petites pièces. On joue ses animations « à vide » sur un
+   exemplaire d'essai pour repérer ce qui bouge, puis on fusionne tout le reste par matière.
+   Le résultat est partagé entre tous les exemplaires identiques.
+   ============================================================ */
+const _bakes = {};
+function _nodes(root) { const l = []; root.traverse(o => l.push(o)); return l; }
+function _findMoving(root, play) {
+  const N = _nodes(root), snap = N.map(o => ({ p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone(), v: o.visible }));
+  const mv = N.map(o => !o.visible || !!o.userData.dyn);
+  const check = () => { for (let i = 1; i < N.length; i++) { if (mv[i]) continue; const o = N[i], s = snap[i]; if (o.visible !== s.v || o.position.distanceToSquared(s.p) > 1e-9 || Math.abs(o.quaternion.dot(s.q)) < 1 - 1e-7 || o.scale.distanceToSquared(s.s) > 1e-9) mv[i] = true; } };
+  play(root, check); return mv;
+}
+function _mergeMeshes(items) { // items : [{mesh, m: Matrix4 relative à l'ancre}]
+  let n = 0; const src = items.map(({ mesh, m }) => { const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry; n += g.attributes.position.count; return { g, m }; });
+  const P = new Float32Array(n * 3), NO = new Float32Array(n * 3), U = new Float32Array(n * 2); let o = 0; const v = new THREE.Vector3(), nm = new THREE.Matrix3();
+  for (const { g, m } of src) {
+    const p = g.attributes.position, no = g.attributes.normal, u = g.attributes.uv; nm.getNormalMatrix(m);
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(m); P[(o + i) * 3] = v.x; P[(o + i) * 3 + 1] = v.y; P[(o + i) * 3 + 2] = v.z;
+      v.fromBufferAttribute(no, i).applyMatrix3(nm).normalize(); NO[(o + i) * 3] = v.x; NO[(o + i) * 3 + 1] = v.y; NO[(o + i) * 3 + 2] = v.z;
+      if (u) { U[(o + i) * 2] = u.getX(i); U[(o + i) * 2 + 1] = u.getY(i); }
+    }
+    o += p.count;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(P, 3)); out.setAttribute('normal', new THREE.BufferAttribute(NO, 3)); out.setAttribute('uv', new THREE.BufferAttribute(U, 2));
+  return out;
+}
+/* key : clé de partage (null = pas de partage) ; trial() : exemplaire d'essai ; play(root, check) : joue les animations */
+function bake(root, key, trial, play) {
+  let R = key && _bakes[key]; const N = _nodes(root);
+  if (!R) {
+    const tr = trial ? trial() : root; const mv = _findMoving(tr, play);
+    if (mv.length !== N.length) return root;            // modèles différents : on ne touche à rien
+    const idx = new Map(N.map((o, i) => [o, i])), groups = new Map(), drop = [];
+    N.forEach((o, i) => {
+      if (!i || mv[i] || !o.isMesh || o.isInstancedMesh || o.children.length || Array.isArray(o.material) || o.material.vertexColors || o.material.visible === false || !o.geometry.attributes.normal) return;
+      const m = new THREE.Matrix4(); let a = o; do { a.updateMatrix(); m.premultiply(a.matrix); a = a.parent; } while (a !== root && !mv[idx.get(a)]);
+      if (m.determinant() <= 0) return;
+      const ai = idx.get(a), k = ai + '|' + o.material.uuid + '|' + o.castShadow + o.receiveShadow;
+      if (!groups.has(k)) groups.set(k, { a: ai, mat: o.material, cs: o.castShadow, rs: o.receiveShadow, ro: o.renderOrder, items: [] });
+      groups.get(k).items.push({ mesh: o, m }); drop.push(i);
+    });
+    R = { n: N.length, mv, drop, parts: [...groups.values()].map(g => ({ a: g.a, mat: g.mat, cs: g.cs, rs: g.rs, ro: g.ro, geo: _mergeMeshes(g.items) })) };
+    if (key) _bakes[key] = R;
+  } else if (R.n !== N.length) return root;
+  for (const i of R.drop) N[i].parent.remove(N[i]);
+  for (const p of R.parts) { const m = new THREE.Mesh(p.geo, p.mat); m.castShadow = p.cs; m.receiveShadow = p.rs; m.renderOrder = p.ro; N[p.a].add(m); }
+  // groupes vides devenus inutiles
+  for (let i = N.length - 1; i > 0; i--) { const o = N[i]; if (!R.mv[i] && !o.isMesh && !o.isSprite && !o.children.length && o.parent) o.parent.remove(o); }
+  return root;
+}
+// anim(t, dt) d'un modèle de bâtiment
+const playAnims = (root, check) => { const A = root.userData.anim; if (!A) return; for (let t = .1; t < 24; t += .3) { for (const f of A) f(t, .1); check(); } };
