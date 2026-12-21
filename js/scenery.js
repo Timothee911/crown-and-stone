@@ -296,7 +296,7 @@ W.buildLandmarks = function (shade) {
   const S0 = 0x7d6f58, S1 = 0xb9aa88, W0 = 0x5b4027, W1 = 0xa77d4e;
   // vieux temple en ruine, à droite
   const [rx, rz] = RU(31.5, 6), ry = hAt(rx, rz); C(4.1, 4.3, .5, rx, ry - .2, rz, S0, S1, 14); C(3.5, 3.7, .3, rx, ry + .3, rz, S0, S1, 14); shade.push([rx, rz, 4.4, 1.5, .5]);
-  for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) { const x = i * .82 + (j & 1) * .3, z = j * .8; if (Math.hypot(x, z) > 3.15 || R() < .1) continue; const v = [0xa99a78, 0xb7a884, 0x9c906f, 0x8f9560][R() * 4 | 0], g = new THREE.BoxGeometry(.74, .1, .72).translate(rx + x, ry + .47 + R() * .03, rz + z); L.push(tint(g, 0x5f5442, v, ry + .4, ry + .5)); }
+  for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) { const x = i * .82 + (j & 1) * .3, z = j * .8; if (Math.hypot(x, z) > 3.15 || R() < .1) continue; const v = [0xa99a78, 0xb7a884, 0x9c906f, 0x8f9560][R() * 4 | 0], g = new THREE.BoxGeometry(.74, .1, .72).translate(rx + x, ry + .58 + R() * .03, rz + z); L.push(tint(g, 0x5f5442, v, ry + .5, ry + .62)); }
   const hs = [3.2, 3.2, 1.4, 3.2, .8, 2.3, 3.2, 3.2]; hs.forEach((h, i) => { const a = i / 8 * 6.283 + .3, x = rx + Math.cos(a) * 2.9, z = rz + Math.sin(a) * 2.9; B(.75, .2, .75, x, ry + .7, z, a, S0, S1); C(.25, .29, h, x, ry + .8, z, S0, S1, 10); if (h > 3) B(.7, .2, .7, x, ry + .9 + h, z, a, S0, S1); });
   for (const i of [0, 6]) { const a = (i + .5) / 8 * 6.283 + .3; B(2.7, .42, .55, rx + Math.cos(a) * 2.7, ry + 4.2, rz + Math.sin(a) * 2.7, -a + Math.PI / 2, S0, S1); }
   for (let i = 0; i < 7; i++) { const a = R() * 6.28, r = 3.8 + R() * 2.4; B(.5 + R() * .5, .4, .45, rx + Math.cos(a) * r, hAt(rx + Math.cos(a) * r, rz + Math.sin(a) * r) + .12, rz + Math.sin(a) * r, R() * 3, S0, S1, (R() - .5) * .6); }
