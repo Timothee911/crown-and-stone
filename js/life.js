@@ -62,7 +62,7 @@ function mkActor(type, opts, x, z) {
 LIFE.all = () => [...G.troops, ...LIFE.folk, ...LIFE.builders, ...LIFE.guards];
 /* de loin, seule la plus grosse pièce (le torse) projette une ombre */
 function shadowLOD(a, near) {
-  let big = null, bn = 0; a.obj.traverse(o => { if (o.isMesh && o.material.visible !== false) { o.castShadow = near; const n = o.geometry.attributes.position.count; if (n > bn) { bn = n; big = o; } } }); if (big) big.castShadow = true;
+  let big = null, bn = 0; a.obj.traverse(o => { if (o.isMesh && o.material.visible !== false) { if (!o.userData.full) o.userData.full = o.geometry; o.geometry = near && !_soft ? o.userData.full : lodGeo(o.userData.full); o.castShadow = near || _soft; const n = o.geometry.attributes.position.count; if (n > bn) { bn = n; big = o; } } }); if (big) big.castShadow = true;
 }
 const groundY = (x, z) => 0;
 function goTo(a, x, z, face) { const p = findPath(a.obj.position.x, a.obj.position.z, x, z); if (!p) return false; a.path = p; a.goal = { x, z }; a.face = face; a.outside = false; return true; }

@@ -65,14 +65,20 @@ function step(dt) {
   tick(Math.min(dt, 8 * 3600));
 }
 
-let _near = false, _fr = 0;
+let _near = false, _fr = 0, _skip = 0, _shEvery = 2, _slow = 0, _fast = 0, _pr = 0;
+/* l'image s'allège toute seule si l'appareil peine, et redevient fine s'il tient bien */
+function pace(dt) {
+  if (_soft) return; const r = W.renderer; if (!_pr) _pr = r.getPixelRatio(); if (_clock < 4 || document.hidden) return;
+  if (dt > .034) { _slow += dt; _fast = 0; } else { _slow = Math.max(0, _slow - dt * .5); _fast += dt; }
+  if (_slow > 1.6) { _slow = 0; const p = r.getPixelRatio(); if (p > .75) { r.setPixelRatio(Math.max(.7, p * .8)); r.setSize(VP.w, VP.h, false); } _shEvery = 4; }
+}
 let _last = performance.now(), _clock = 0, _acc = 0, _save = 0;
 function glow(key, on) { const m = flatMat(key); const k = on ? .16 + Math.sin(_clock * 4) * .07 : 0; m.emissive.setRGB(k * 1.2, k, k * .35); }
 function frame(ts) {
   requestAnimationFrame(frame);
   const dt = Math.min(.1, Math.max(0, (ts - _last) / 1000)); _last = ts; _clock += dt; _acc += dt; _save += dt;
   const now = Date.now(); step(Math.max(0, (now - G.lastTick) / 1000)); G.lastTick = now;
-  LIFE.update(dt, _clock); G.fx.update(dt); bounceUpdate(dt); W.gateUpdate(dt);
+  LIFE.update(dt, _clock); G.fx.update(dt); if (_soft) { for (const id in G.hold) { const u = G.hold[id].userData; u.pop = u.pulse = 0; } if (W.wallPop) W.wallPop.t = 1; } bounceUpdate(dt); W.gateUpdate(dt);
   for (const id in G.hold) { const u = G.hold[id].userData; if (u.model.userData.anim) for (const f of u.model.userData.anim) f(_clock, dt); if (u.model.userData.fill) { const b = G.S.blds.find(x => x.id === +id); if (b) u.model.userData.fill(Math.min(1, b.stored / readyAt(b))); } if (u.scaf && u.scaf.visible) u.scaf.userData.update(_clock, dt); }
   for (const g of [W.wallGroup, W.gateGroup]) if (g && g.userData.anim) for (const f of g.userData.anim) f(_clock, dt);
   for (const k in W.wallWork) if (W.wallWork[k].visible) W.wallWork[k].userData.update(_clock, dt);
@@ -84,8 +90,9 @@ function frame(ts) {
   if (UI.armyOn && UI.armyUnit) { UI.armyUnit.userData.update && UI.armyUnit.userData.update(_clock, UI.armyWalk, dt); W.previewDraw(_clock * .55 + .6); }
   // ombres : une image sur deux suffit ; de loin, les petits personnages ont une ombre simplifiée
   const near = W.view.dist < 46; if (near !== _near) { _near = near; for (const a of LIFE.all()) shadowLOD(a, near); }
-  W.renderer.shadowMap.needsUpdate = (_fr++ & 1) === 0;
-  W.renderer.render(W.scene, W.camera);
+  pace(dt);
+  if (_soft) W.renderer.render(W.scene, W.camera);
+  else if (UI.open !== 'panel' && UI.open !== 'settings' && UI.open !== 'army' || !(++_skip % 6)) { W.renderer.shadowMap.needsUpdate = _fr++ % _shEvery === 0; W.renderer.render(W.scene, W.camera); }
   UI.updateLabels();
   if (_acc > .25) { _acc = 0; UI.hud(); UI.tickSheet(); }
   if (_save > 6) { _save = 0; save(); }
@@ -115,12 +122,11 @@ function fatal(kind, e) {
   v.innerHTML = `<div><h2>${kind === 'gl' ? 'La 3D est bloquée' : "Le jeu n'a pas pu démarrer"}</h2><p>${kind === 'gl' ? "Dans Chrome : Paramètres, Système, active « Utiliser l'accélération graphique si disponible », puis relance Chrome." : 'Vérifie ta connexion, puis réessaie.'}</p><button class="btn green">Réessayer</button></div>`;
   v.querySelector('button').onclick = () => location.reload(); $('#app').appendChild(v);
 }
-let _try = 0;
 function boot(data) {
   if (!window.THREE) return fatal('lib');
-  try { W.renderer = makeRenderer($('#c'), {}); } catch (e) { // refus passager : on recommence avec un canevas neuf
-    if (_try++ > 4) return fatal('gl', e); const c = $('#c'); c.replaceWith(c.cloneNode()); setTimeout(boot, 300 * _try, data); return;
-  }
+  try { W.renderer = makeRenderer($('#c'), {}); } catch (e) { return fatal('gl', e); }
+  // la carte graphique lâche en pleine partie : on repart avec le moteur de secours, la partie est gardée
+  $('#c').addEventListener('webglcontextlost', () => { try { save(); if (!accUid()) { G.S.saved = Date.now(); sessionStorage.setItem(RESET_KEY, JSON.stringify(G.S)); } sessionStorage.setItem(softKey, '1'); } catch (e) { } setTimeout(() => location.reload(), 400); });
   try { start(data || {}); } catch (e) { fatal('err', e); }
 }
 { const hot = window.claude && window.claude.hot; if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data); }

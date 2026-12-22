@@ -15,10 +15,13 @@ function vnoise(x, z) {
   return (hash2(xi, zi) * (1 - u) + hash2(xi + 1, zi) * u) * (1 - v) + (hash2(xi, zi + 1) * (1 - u) + hash2(xi + 1, zi + 1) * u) * v;
 }
 function fbm(x, z) { return vnoise(x, z) * .55 + vnoise(x * 2.1, z * 2.1) * .28 + vnoise(x * 4.3, z * 4.3) * .17; }
-/* certains ordinateurs refusent les réglages les plus gourmands : on essaie du plus beau au plus simple */
+/* 3D du navigateur, du réglage le plus beau au plus simple ; si tout est refusé, moteur de secours */
+const softKey = 'crown-sans-3d';
+let _soft = /[?&]sans3d\b/.test(location.search); try { _soft = _soft || sessionStorage.getItem(softKey) === '1'; } catch (e) { }
 function makeRenderer(canvas, o) {
-  let err; for (const q of [{ antialias: true, powerPreference: 'high-performance' }, { antialias: true }, {}, { powerPreference: 'low-power' }]) { try { return new THREE.WebGLRenderer({ canvas, ...o, ...q }); } catch (e) { err = e; } }
-  throw err;
+  if (!_soft) { for (const q of [{ antialias: true }, {}, { powerPreference: 'low-power' }]) { try { return new THREE.WebGLRenderer({ canvas, ...o, ...q }); } catch (e) { } } _soft = true; }
+  if (canvas.getContext('2d') === null) { const c = canvas.cloneNode(); canvas.replaceWith(c); canvas = c; }
+  return new SoftRenderer({ canvas, ...o });
 }
 W.init = function (canvas) {
   const portrait = false;
@@ -408,8 +411,8 @@ W.clearConstruction = function (holder) {
 W.preview = null;
 W.previewInit = function () {
   if (W.preview) return W.preview;
-  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
-  const r = makeRenderer(c, { alpha: true, preserveDrawingBuffer: true });
+  let c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  const r = makeRenderer(c, { alpha: true, preserveDrawingBuffer: true }); c = r.domElement;
   r.setPixelRatio(1); r.setSize(256, 256, false); r.outputEncoding = THREE.sRGBEncoding; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
   r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
   const sc = new THREE.Scene();

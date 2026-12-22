@@ -371,9 +371,9 @@ UI.armyStart = function (type) {
   W.previewSet(h, rad, true); W.stageSet(type);
   const P = W.preview; const st = $('#stage'); const w = 640, hh = Math.round(640 * (st.clientHeight || 330) / (st.clientWidth || 600));
   P.r.setSize(w, hh, false); P.cam.aspect = w / hh; P.cam.updateProjectionMatrix();
-  P.c.style.cssText = ''; st.insertBefore(P.c, st.firstChild); UI.armyOn = true;
+  P.r.live = true; P.c.style.cssText = ''; st.insertBefore(P.c, st.firstChild); UI.armyOn = true;
 };
-UI.armyStop = function () { UI.armyOn = false; UI.armyType = null; UI.armyUnit = null; const P = W.preview; if (P) W.stageSet(null); if (P && P.c.parentNode) P.c.remove(); if (P) { if (P.holder) P.sc.remove(P.holder); P.holder = null; P.r.setSize(256, 256, false); } };
+UI.armyStop = function () { UI.armyOn = false; UI.armyType = null; UI.armyUnit = null; const P = W.preview; if (P) { W.stageSet(null); P.r.live = false; } if (P && P.c.parentNode) P.c.remove(); if (P) { if (P.holder) P.sc.remove(P.holder); P.holder = null; P.r.setSize(256, 256, false); } };
 
 /* déblocage */
 UI.showUnlock = function (level) {
