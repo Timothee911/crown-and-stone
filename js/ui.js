@@ -50,6 +50,7 @@ UI.init = function () {
     else if (a === 'closeShop') UI.closeShop();
     else if (a === 'unit') { UI.armySel = el.dataset.u; UI.renderArmy(); }
     else if (a === 'reset') { if (el.dataset.step === '1') { el.dataset.step = '2'; el.textContent = 'Confirmer : tout effacer'; el.classList.add('red'); } else resetGame(); }
+    else if (a === 'full') { fullScreen(!document.fullscreenElement); setTimeout(() => UI.open === 'settings' && UI.renderSettings(), 500); }
     else if (a === 'login') { save(); location.href = VG_SITE + '?retour=' + encodeURIComponent(location.href) + '#connexion'; }
     else if (a === 'vgsite') { save(); location.href = VG_SITE; }
     else if (a === 'openShop') UI.openShop();
@@ -84,7 +85,7 @@ UI.hud = function () {
 UI.flyRes = function (r, p, n) {
   const tile = $('.rtile[data-r="' + r + '"] .ico'); if (!tile) return; const q = tile.getBoundingClientRect(), t = VP.pt(q.left + q.width / 2, q.top + q.height / 2);
   for (let k = 0; k < n; k++) {
-    const e = document.createElement('div'); e.className = 'fly'; e.innerHTML = ico(r); $('#ui').appendChild(e); const a = k / n * 6.283 + Math.random(), sx = p.x + Math.cos(a) * (26 + Math.random() * 26), sy = p.y - 14 + Math.sin(a) * (18 + Math.random() * 16), mx = (sx + t.x) / 2 + (Math.random() - .5) * 120, my = Math.min(sy, t.y) + 30 + Math.random() * 50, F = [{ transform: `translate(${p.x}px,${p.y}px) scale(.2)`, opacity: 0, offset: 0, easing: 'cubic-bezier(.2,1.6,.5,1)' }, { transform: `translate(${sx}px,${sy}px) scale(1.25)`, opacity: 1, offset: .32 }];
+    const e = document.createElement('div'); e.className = 'fly'; e.innerHTML = ico(r); $('#app').appendChild(e); const a = k / n * 6.283 + Math.random(), sx = p.x + Math.cos(a) * (26 + Math.random() * 26), sy = p.y - 14 + Math.sin(a) * (18 + Math.random() * 16), mx = (sx + t.x) / 2 + (Math.random() - .5) * 120, my = Math.min(sy, t.y) + 30 + Math.random() * 50, F = [{ transform: `translate(${p.x}px,${p.y}px) scale(.2)`, opacity: 0, offset: 0, easing: 'cubic-bezier(.2,1.6,.5,1)' }, { transform: `translate(${sx}px,${sy}px) scale(1.25)`, opacity: 1, offset: .32 }];
     for (let i = 1; i <= 6; i++) { const u = i / 6, w = u * u, x = (1 - w) * (1 - w) * sx + 2 * w * (1 - w) * mx + w * w * t.x, y = (1 - w) * (1 - w) * sy + 2 * w * (1 - w) * my + w * w * t.y; F.push({ transform: `translate(${x}px,${y}px) scale(${1.25 - w * .5})`, opacity: 1, offset: .4 + u * .6 }); }
     e.animate(F, { duration: 850 + k * 55, fill: 'both' }).onfinish = () => { e.remove(); UI.pulseRes(r); };
   }
@@ -313,9 +314,9 @@ UI.renderShop = function (first) {
     const badge = st.locked ? '' : `<span class="bc-cnt ${st.full ? 'max' : ''}">${st.have}/${st.max}</span>`;
     const foot = st.locked ? `<span class="bc-why">${ico('lock')}Hôtel de ville niv. ${d.hdv}</span>`
       : st.full ? `<span class="bc-why">Maximum atteint</span>`
-      : `${chips(st.cost)}<span class="bc-time">${ico('clock')}${fmtTime(durFor(d, 1))}</span>`;
+      : chips(st.cost);
     return `<button class="bcard ${st.locked ? 'locked' : ''} ${st.full ? 'full' : ''} ${st.poor ? 'poor' : ''}" data-act="place" data-t="${d.id}">
-      <span class="bc-th" data-th="${d.id}">${img ? `<img alt="" src="${img}">` : '<span class="ph"></span>'}${badge}</span>
+      <span class="bc-th" data-th="${d.id}">${img ? `<img alt="" src="${img}">` : '<span class="ph"></span>'}${badge}${st.locked || st.full ? '' : `<span class="bc-time">${ico('clock')}${fmtTime(durFor(d, 1))}</span>`}</span>
       <span class="bc-body"><b class="bc-name">${d.name}</b><span class="bc-role">${ico(role.i)}<span>${role.t}</span></span><span class="bc-foot">${foot}</span></span></button>`;
   }).join('');
   row.scrollLeft = keep;
@@ -365,14 +366,14 @@ UI.renderArmy = function (first) {
   if (first || UI.armyType !== sel) UI.armyStart(sel); // le modèle 3D n'est refait que si l'on change de troupe
 };
 UI.armyStart = function (type) {
-  const u = makeUnit(type); const rad = { knight: .85, cavalry: 1.4, archer: .85, ballista: 1.25 }[type];
+  const u = makeUnit(type); const rad = { knight: .8, cavalry: 1.3, archer: .8, ballista: 1.2 }[type];
   const h = new THREE.Group(); h.add(u); UI.armyUnit = u; UI.armyType = type;
-  W.previewSet(h, rad, true); W.preview.ground.scale.setScalar(rad * .2);
-  const P = W.preview; const st = $('#stage'); const w = 640, hh = Math.round(640 * 4.6 / 6);
+  W.previewSet(h, rad, true); W.stageSet(type);
+  const P = W.preview; const st = $('#stage'); const w = 640, hh = Math.round(640 * (st.clientHeight || 330) / (st.clientWidth || 600));
   P.r.setSize(w, hh, false); P.cam.aspect = w / hh; P.cam.updateProjectionMatrix();
   P.c.style.cssText = ''; st.insertBefore(P.c, st.firstChild); UI.armyOn = true;
 };
-UI.armyStop = function () { UI.armyOn = false; UI.armyType = null; UI.armyUnit = null; const P = W.preview; if (P && P.c.parentNode) P.c.remove(); if (P) { if (P.holder) P.sc.remove(P.holder); P.holder = null; P.r.setSize(256, 256, false); } };
+UI.armyStop = function () { UI.armyOn = false; UI.armyType = null; UI.armyUnit = null; const P = W.preview; if (P) W.stageSet(null); if (P && P.c.parentNode) P.c.remove(); if (P) { if (P.holder) P.sc.remove(P.holder); P.holder = null; P.r.setSize(256, 256, false); } };
 
 /* déblocage */
 UI.showUnlock = function (level) {
@@ -416,6 +417,17 @@ UI.accountRow = function () {
   const d = document.querySelector('#tim-acc .d'), bad = d && /\b(err|nodb|big)\b/.test(d.className);
   return `<div class="opt acc"><i class="acc-a">${a.photo ? `<img src="${escT(a.photo)}" alt="">` : escT(a.name[0].toUpperCase())}</i><span><b>Connecté : ${escT(a.name)}</b>${escT(a.email)}<em class="${bad ? 'bad' : ''}">${bad ? 'Sauvegarde en ligne impossible' : 'Progression sauvegardée en ligne'}</em></span><button class="btn blue" data-act="vgsite">Mon compte</button></div>`;
 };
+/* plein écran : direct sur Android ; sur iPhone il faut passer par l'écran d'accueil */
+const standalone = () => navigator.standalone || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches && !document.fullscreenElement;
+const canFull = () => !!(document.documentElement.requestFullscreen && document.fullscreenEnabled);
+function fullScreen(on) {
+  if (!canFull()) return; if (!on) { document.exitFullscreen().catch(() => { }); return; }
+  document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { })).catch(() => { });
+}
+UI.screenRow = function () {
+  if (standalone()) return ''; if (canFull()) return `<div class="opt">${ico('go')}<span><b>Plein écran</b>Cache les barres du téléphone.</span><button class="sw ${document.fullscreenElement ? 'on' : ''}" data-act="full" role="switch" aria-checked="${!!document.fullscreenElement}" aria-label="Plein écran"><i></i></button></div>`;
+  return /iPhone|iPad|iPod/.test(navigator.userAgent) ? `<div class="opt">${ico('go')}<span><b>Plein écran sur iPhone</b>Dans Safari : Partager, puis « Sur l'écran d'accueil ». Ouvre ensuite le jeu avec son icône.</span></div>` : '';
+};
 /* recommencer : ce que l'on gagne au prochain rang, et l'échelle des rangs */
 UI.resetRow = function () {
   const r = rankOf(), N = RANKS[r + 1], ok = canReset(), m = N && fmtMul(N.m);
@@ -430,7 +442,7 @@ UI.renderSettings = function (first) {
   const body = T === 'dom' ? `<div class="who"><div class="who-a">${avatarSvg(rankOf(), '_2')}</div><div><h3>${UI.account() ? escT(UI.account().name) : HDV_NAMES[lvl]}</h3><p>${UI.account() ? HDV_NAMES[lvl] + ', h' : 'H'}ôtel de ville niveau ${lvl} sur ${MAX_HDV}</p><p class="rk"><b>${rankOf()} reset${rankOf() > 1 ? 's' : ''}</b>${rankOf() ? `<b class="r${rankOf()}">Empereur ${RANKS[rankOf()].n}</b>` : ''}<b>Vitesse ${fmtMul(rankMul())}</b></p><div class="pips">${Array.from({ length: MAX_HDV }, (_, k) => `<i class="${k < lvl ? 'on' : ''}"></i>`).join('')}</div></div></div>
       <div class="tiles">${tile('shield', cityPower().toLocaleString('fr-FR'), 'Puissance')}${tile('castle', nb, 'Bâtiments')}${tile('helmet', tot, 'Troupes')}${tile('wall', G.S.walls.level, 'Niveau des remparts')}${tile('gate', G.S.gate.level, 'Niveau de la porte')}${tile('worker', WORKERS, 'Ouvriers')}</div>`
     : T === 'help' ? `<div class="helps">${[['castle', 'Zoomer', 'Pince avec deux doigts, ou utilise la molette.'], ['move', 'Se déplacer', 'Une fois zoomé, glisse un doigt sur le terrain.'], ['chest', 'Récolter', 'Touche une bulle, ou le bouton Récolter pour tout prendre.'], ['up', 'Améliorer', 'Touche un bâtiment, les remparts ou la porte.'], ['helmet', 'Entraîner', 'Touche la bulle Zzz d\'un bâtiment militaire pour former des troupes.'], ['map', 'Patrouiller', 'Touche la porte pour envoyer ton armée chercher du butin.']].map(x => `<div>${ico(x[0])}<span><b>${x[1]}</b>${x[2]}</span></div>`).join('')}</div>`
-    : `${UI.accountRow()}${UI.resetRow()}`;
+    : `${UI.accountRow()}${UI.screenRow()}${UI.resetRow()}`;
   const html = `<div class="seg s3">${[['dom', 'castle', 'Domaine'], ['help', 'info', 'Aide'], ['opt', 'gear', 'Paramètres']].map(x => `<button class="${T === x[0] ? 'on' : ''}" data-act="ptab" data-t="${x[0]}">${ico(x[1])}${x[2]}</button>`).join('')}</div>${body}`;
   if (first) { UI.setModal('Profil', html, 'settings'); $('#panel').classList.add('mid'); } else $('#pbody').innerHTML = html;
 };
@@ -448,7 +460,7 @@ UI.updatePlaceBar = function () {
 
 /* ---------------- étiquettes (chrono + bulles) ---------------- */
 UI.updateLabels = function () {
-  UI.countRes(); { const z = (1 - .3 * clamp((W.view.dist - 34) / (W.HOME.dist - 34), 0, 1)).toFixed(2); if (z !== UI.lz) { UI.lz = z; $('#labels').style.setProperty('--z', z); } }
+  UI.countRes(); { const z = ((1 - .3 * clamp((W.view.dist - 34) / (W.HOME.dist - 34), 0, 1)) * Math.max(.78, VP.s)).toFixed(2); if (z !== UI.lz) { UI.lz = z; $('#labels').style.setProperty('--z', z); } }
   const box = $('#labels'); const now = Date.now(); const seen = new Set();
   const ups = allUps();
   for (const u of ups) {

@@ -15,9 +15,14 @@ function vnoise(x, z) {
   return (hash2(xi, zi) * (1 - u) + hash2(xi + 1, zi) * u) * (1 - v) + (hash2(xi, zi + 1) * (1 - u) + hash2(xi + 1, zi + 1) * u) * v;
 }
 function fbm(x, z) { return vnoise(x, z) * .55 + vnoise(x * 2.1, z * 2.1) * .28 + vnoise(x * 4.3, z * 4.3) * .17; }
+/* certains ordinateurs refusent les réglages les plus gourmands : on essaie du plus beau au plus simple */
+function makeRenderer(canvas, o) {
+  let err; for (const q of [{ antialias: true, powerPreference: 'high-performance' }, { antialias: true }, {}, { powerPreference: 'low-power' }]) { try { return new THREE.WebGLRenderer({ canvas, ...o, ...q }); } catch (e) { err = e; } }
+  throw err;
+}
 W.init = function (canvas) {
   const portrait = false;
-  const r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  const r = W.renderer || makeRenderer(canvas, {});
   r.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
   r.setSize(VP.w, VP.h, false);
   r.outputEncoding = THREE.sRGBEncoding;
@@ -43,14 +48,16 @@ W.init = function (canvas) {
   W.smokeInit();
   W.updateCamera();
   W.resize();
-  addEventListener('resize', W.resize); addEventListener('orientationchange', () => setTimeout(W.resize, 200));
+  const later = () => { W.resize(); for (const t of [120, 350, 800]) setTimeout(W.resize, t); }; // les téléphones annoncent leur taille en plusieurs fois
+  addEventListener('resize', later); addEventListener('orientationchange', later); document.addEventListener('fullscreenchange', later); if (window.visualViewport) visualViewport.addEventListener('resize', later);
 };
 
 W.resize = function () {
-  VP.update(); const w = VP.w, h = VP.h;
+  VP.update(); const w = VP.w, h = VP.h; if (W._w === w && W._h === h) return; W._w = w; W._h = h; const home = W.view && W.view.dist >= W.HOME.dist - .5;
   W.renderer.setSize(w, h, false);
   W.camera.aspect = w / h; W.camera.fov = 28; W.camera.updateProjectionMatrix();
   W.HOME.dist = 68 * Math.max(1, 1.62 / W.camera.aspect); // écrans plus carrés : on recule pour voir toute l'enceinte
+  if (W.view && (home || W.view.dist > W.HOME.dist)) { W.view.dist = W.HOME.dist; W.updateCamera && W.updateCamera(); }
 };
 
 W.buildSky = function () {
@@ -402,7 +409,7 @@ W.preview = null;
 W.previewInit = function () {
   if (W.preview) return W.preview;
   const c = document.createElement('canvas'); c.width = 256; c.height = 256;
-  const r = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true, preserveDrawingBuffer: true });
+  const r = makeRenderer(c, { alpha: true, preserveDrawingBuffer: true });
   r.setPixelRatio(1); r.setSize(256, 256, false); r.outputEncoding = THREE.sRGBEncoding; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
   r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
   const sc = new THREE.Scene();
@@ -418,48 +425,81 @@ W.previewSet = function (obj, radius, ground) {
   if (P.holder) P.sc.remove(P.holder);
   P.holder = obj; P.sc.add(obj); P.radius = radius; P.ground.visible = ground !== false; P.ground.scale.setScalar(Math.max(.4, radius / 3.2));
 };
+/* cadrage automatique : le modèle remplit la vignette quelle que soit sa forme */
+W.fitCam = function (P, m, dir, fill) {
+  const c = new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()), v = new THREE.Vector3(), pts = []; dir.normalize(); m.updateMatrixWorld(true);
+  m.traverse(o => { const g = o.isMesh && o.visible && o.geometry && o.geometry.attributes.position; if (g) for (let i = 0, st = Math.max(1, g.count / 900 | 0); i < g.count; i += st) pts.push(new THREE.Vector3().fromBufferAttribute(g, i).applyMatrix4(o.matrixWorld)); });
+  let dist = 30, off = 0; P.cam.fov = 26; P.cam.updateProjectionMatrix();
+  for (let it = 0; it < 6; it++) {
+    P.cam.position.copy(c).addScaledVector(dir, dist); P.cam.position.y += off; P.cam.lookAt(c.x, c.y + off, c.z); P.cam.updateMatrixWorld(); let mx = 0, y0 = 9, y1 = -9;
+    for (const q of pts) { v.copy(q).project(P.cam); mx = Math.max(mx, Math.abs(v.x)); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
+    off += (y0 + y1) / 2 * dist * Math.tan(P.cam.fov * Math.PI / 360) * .9; dist *= Math.max(mx, (y1 - y0) / 2) / fill;
+  }
+};
+W.shadowCatch = function (P) {
+  if (!P.catch) { P.catch = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ color: 0x1c3a08, opacity: .42 })); P.catch.rotation.x = -Math.PI / 2; P.catch.position.y = .005; P.catch.receiveShadow = true; P.sc.add(P.catch); }
+  P.catch.visible = true; if (P.stage) P.stage.visible = false;
+};
+/* terrain d'entraînement derrière la troupe montrée dans « Armée » : herbe, sable, palissade et accessoires de son métier */
+W.stageSet = function (type) {
+  const P = W.previewInit(); if (P.stage) P.sc.remove(P.stage); if (!type) { P.stage = null; return; }
+  const S = W._stages = W._stages || {}; if (!S[type]) {
+    const g = S[type] = new THREE.Group(), k = new Kit(), R = rng(7), big = type === 'cavalry' || type === 'ballista', z = -1.9, x = 3.4; g.userData.isRoot = true;
+    const tx = new THREE.TextureLoader().load(W.grassUrl()); tx.encoding = THREE.sRGBEncoding; tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(9, 9); tx.anisotropy = 8;
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshStandardMaterial({ map: tx, color: lin(0xd2d8c8), roughness: 1 })); f.rotation.x = -Math.PI / 2; f.receiveShadow = true; g.add(f);
+    const r = 1.45; k.lathe([[r, 0], [r - .05, .035], [0, .035]], C.sand, 0, 0, 0, 26); for (let i = 0; i < 15; i++) { const a = i / 15 * 6.283 + R() * .2; k.rock(.07 + R() * .06, PAVE[i % 4], Math.cos(a) * r, .02, Math.sin(a) * r, i + 3, .7); }
+    k.stakes(-x, z, -.55, z, .62, C.woodL, .1); k.stakes(.55, z, x, z, .62, C.woodL, .1); for (const s of [-1, 1]) k.lathe([[.13, 0], [.11, .95], [.16, 1, C.gold], [0, 1.2, C.gold]], C.woodD, s * .55, 0, z, 8);
+    const e = 1.9; if (!big) g.scale.setScalar(.66);
+    if (type === 'knight') { k.dummy(-e, -.55, .5); k.dummy(e, -.5, -.5); k.rack(1.15, z + .3, 0, 4); k.shield(-1.15, .4, z + .16, 0, .9); }
+    else if (type === 'cavalry') { k.bales(e + .1, -.75, .2, 3); k.fence(-e - .5, -.8, -e + .5, -.8, .55, C.woodL); k.box(.9, .3, .45, C.wood, -e, 0, -.1, { t: 1.1 }); k.box(.8, .02, .36, C.water, -e, .29, -.1, { b: 0 }); k.barrel(e + .5, 0, .1, 1.1); }
+    else if (type === 'archer') { k.target(-e, -.6, .35, .85); k.target(e, -.6, -.35, .85); k.barrel(1.2, 0, z + .3, 1); for (let i = 0; i < 6; i++) k.beam([1.2 + (i % 3 - 1) * .06, .25, z + .3], [1.2 + (i % 3 - 1) * .13, .72, z + (i > 2 ? .36 : .24)], .025, C.woodL); }
+    else { for (let q = 0; q < 2; q++) for (let i = 0; i < 3 - q; i++) k.log(.13, 1.1, C.wood, -e - .3 + i * .28 + q * .14, .13 + q * .23, -.6, 'z'); k.crate(e, 0, -.8, 1.3, .2); k.crate(e + .5, 0, -.5, 1, -.3); k.barrel(e, 0, -.1, 1.1); k.wheel(1.3, .4, z + .2, .38, .1); }
+    mast(g, k, -x + .5, 0, z + .05, 1.55, .8); mast(g, k, x - .5, 0, z + .05, 1.55, .8); k.done(g);
+    for (const [a, b, s] of [[-x + .1, z + .5, .3], [x - .1, z + .4, .34], [-e + .5, z + .25, .2], [-x, .7, .26], [x, .6, .24]]) bush(g, a, b, s, R);
+  }
+  P.stage = S[type]; P.sc.add(P.stage);
+};
 W.previewDraw = function (yaw, w, h) {
   const P = W.preview; if (!P.holder) return;
   if (w && (P.c.width !== w || P.c.height !== h)) { P.r.setSize(w, h, false); P.cam.aspect = w / h; P.cam.updateProjectionMatrix(); }
-  const d = P.radius * 2.5; const a = yaw;
-  P.cam.position.set(Math.sin(a) * d, d * .72, Math.cos(a) * d); P.cam.lookAt(0, P.radius * .32, 0);
-  P.holder.rotation.y = 0;
+  const d = P.radius * 2.55, st = P.stage; P.ground.visible = !st; if (st) { st.visible = true; for (const f of st.userData.anim || []) f(yaw * 2, .016); }
+  P.cam.fov = 32; P.cam.position.set(0, d * .66, d); P.cam.lookAt(0, P.radius * .3, 0); P.cam.updateProjectionMatrix();
+  P.holder.rotation.y = -yaw; // c'est la troupe qui tourne, pas le décor
   P.r.render(P.sc, P.cam);
 };
 const _thumbs = {};
+/* herbe vue de haut, posée sous chaque bâtiment dans les menus */
+W.grassUrl = function () {
+  const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), R = rng(31); x.fillStyle = '#84ad3f'; x.fillRect(0, 0, S, S);
+  const wrap = (px, py, r, f) => { for (const a of [0, -S, S]) for (const b of [0, -S, S]) if (px + a > -r && px + a < S + r && py + b > -r && py + b < S + r) f(px + a, py + b); };
+  for (let i = 0; i < 46; i++) { const r = 40 + R() * 80, col = ['120,160,52', '150,188,80', '104,146,46', '160,190,86'][i % 4]; wrap(R() * S, R() * S, r, (a, b) => { const g = x.createRadialGradient(a, b, 0, a, b, r); g.addColorStop(0, `rgba(${col},.5)`); g.addColorStop(1, `rgba(${col},0)`); x.fillStyle = g; x.fillRect(a - r, b - r, 2 * r, 2 * r); }); }
+  x.lineCap = 'round'; for (let i = 0; i < 520; i++) { const px = R() * S, py = R() * S, l = 5 + R() * 6, col = i % 3 ? 'rgba(74,116,30,.5)' : 'rgba(196,216,112,.6)', d = [-.5 - R() * .3, R() * .3 - .15, .5 + R() * .3]; wrap(px, py, 14, (a, b) => { x.strokeStyle = col; x.lineWidth = 1.8; x.beginPath(); for (const k of d) { x.moveTo(a, b); x.quadraticCurveTo(a + k * l * .3, b - l * .7, a + k * l, b - l); } x.stroke(); }); }
+  for (let i = 0; i < 26; i++) wrap(R() * S, R() * S, 6, (a, b) => { x.fillStyle = i % 3 ? '#fffbe8' : '#ffe06a'; for (let k = 0; k < 5; k++) { x.beginPath(); x.arc(a + Math.cos(k * 1.257) * 2.6, b + Math.sin(k * 1.257) * 2.6, 1.7, 0, 7); x.fill(); } x.fillStyle = '#e39b22'; x.beginPath(); x.arc(a, b, 1.5, 0, 7); x.fill(); });
+  return c.toDataURL('image/jpeg', .86);
+};
 /* portrait d'une troupe (fond transparent, cadré en pied) */
 W.unitThumb = function (type, w, h) {
   w = w || 200; h = h || 240; const k = 'unit:' + type + w + 'x' + h; if (_thumbs[k]) return _thumbs[k];
   const P = W.previewInit(); const prevHolder = P.holder, prevGround = P.ground.visible;
   if (prevHolder) P.sc.remove(prevHolder);
   const u = makeUnit(type, { static: true }); const g = new THREE.Group(); g.add(u); P.sc.add(g);
-  const bb = new THREE.Box3().setFromObject(g), sz = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3());
-  P.ground.visible = false; P.r.setSize(w, h, false); P.cam.aspect = w / h; P.cam.updateProjectionMatrix();
-  const fitH = Math.max(sz.y * 1.04, Math.max(sz.x, sz.z) * .9 / P.cam.aspect);
-  const dist = fitH / 2 / Math.tan(THREE.MathUtils.degToRad(P.cam.fov / 2)) + Math.max(sz.x, sz.z) * .25;
-  const a = .55; P.cam.position.set(c.x + Math.sin(a) * dist, c.y + dist * .2, c.z + Math.cos(a) * dist); P.cam.lookAt(c.x, c.y - sz.y * .02, c.z);
+  P.ground.visible = false; W.shadowCatch(P); g.rotation.y = -.45; P.r.setSize(w, h, false); P.cam.aspect = w / h; W.fitCam(P, g, new THREE.Vector3(0, .62, 1), .97);
   P.r.render(P.sc, P.cam); const url = P.c.toDataURL('image/png');
-  P.sc.remove(g); P.ground.visible = prevGround; if (prevHolder) P.sc.add(prevHolder);
+  P.catch.visible = false; P.cam.fov = 32; P.sc.remove(g); P.ground.visible = prevGround; if (prevHolder) P.sc.add(prevHolder);
   P.r.setSize(256, 256, false); P.cam.aspect = 1; P.cam.updateProjectionMatrix();
   return _thumbs[k] = url;
 };
 W.thumbCached = function (type, level) { return _thumbs[type + level] || null; };
 W.thumb = function (type, level, size) {
-  size = size || 224;
-  const k = type + level + (size !== 224 ? '@' + size : ''); if (_thumbs[k]) return _thumbs[k];
+  size = size || 320;
+  const k = type + level + (size !== 320 ? '@' + size : ''); if (_thumbs[k]) return _thumbs[k];
   const P = W.previewInit(); P.r.setSize(size, size, false); P.cam.aspect = 1; P.cam.updateProjectionMatrix();
   const d = B[type]; const m = buildModel(type, level);
   const h = new THREE.Group(); h.add(m);
-  W.previewSet(h, d.size * 1.05, false);
+  W.previewSet(h, d.size * 1.05, false); W.shadowCatch(P); P.radius = 3;
   // cadrage automatique : le modèle remplit la vignette quelle que soit sa hauteur
-  const bb = new THREE.Box3().setFromObject(m), c = bb.getCenter(new THREE.Vector3()), dir = new THREE.Vector3(Math.sin(.78), .72, Math.cos(.78)).normalize(), v = new THREE.Vector3();
-  P.radius = 3; P.r.setSize(size, size, false); let dist = 30, off = 0; const kk = type === 'townhall' ? .45 : 1; P.cam.fov = 26; P.cam.updateProjectionMatrix();
-  for (let it = 0; it < 5; it++) {
-    P.cam.position.copy(c).addScaledVector(dir, dist); P.cam.position.y += off; P.cam.lookAt(c.x, c.y + off, c.z); P.cam.updateMatrixWorld(); let mx = 0, y0 = 9, y1 = -9;
-    for (let i = 0; i < 8; i++) { v.set(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z); if (i & 2) { v.x = c.x + (v.x - c.x) * kk; v.z = c.z + (v.z - c.z) * kk; } v.project(P.cam); mx = Math.max(mx, Math.abs(v.x)); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
-    off += (y0 + y1) / 2 * dist * Math.tan(P.cam.fov * Math.PI / 360) * .9; dist *= Math.max(mx, (y1 - y0) / 2) / .95;
-  }
-  const L_ = P.sc.children.find(o => o.isDirectionalLight); L_.shadow.camera.top = 9; L_.shadow.camera.updateProjectionMatrix(); L_.position.set(-6, 9, 7); P.r.render(P.sc, P.cam); P.cam.fov = 32; P.cam.updateProjectionMatrix();
+  P.r.setSize(size, size, false); W.fitCam(P, m, new THREE.Vector3(Math.sin(-.76), 1.05, Math.cos(-.76)), .92);
+  const L_ = P.sc.children.find(o => o.isDirectionalLight); L_.shadow.camera.top = 9; L_.shadow.camera.updateProjectionMatrix(); L_.position.set(3.5, 11, 5); P.r.render(P.sc, P.cam); P.catch.visible = false; L_.position.set(-6, 9, 7); P.cam.fov = 32; P.cam.updateProjectionMatrix();
   const url = P.c.toDataURL('image/png'); P.sc.remove(h); P.holder = null; _thumbs[k] = url;
   P.r.setSize(256, 256, false);
   return url;

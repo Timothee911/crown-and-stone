@@ -104,8 +104,23 @@ function start(data) {
   if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => JSON.parse(JSON.stringify(G.S)));
   requestAnimationFrame(frame);
   accStart();
+  document.documentElement.style.setProperty('--grass', `url(${W.grassUrl()})`);
+  if (matchMedia('(pointer: coarse)').matches && !standalone() && canFull()) addEventListener('pointerup', () => fullScreen(true), { once: true }); // téléphone : tout l'écran dès le premier toucher
   document.body.dataset.ready = '1';
 }
 window.addEventListener('error', e => { console.error('ERR', e.message, e.filename + ':' + e.lineno); });
-const boot = () => { try { start(window.claude && window.claude.hot && window.claude.hot.data || {}); } catch (e) { console.error('BOOT', e && e.stack || e); } };
-if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready((d) => { try { start(d || {}); } catch (e) { console.error('BOOT', e && e.stack || e); } }); else boot();
+/* si le jeu ne peut pas démarrer, on le dit au lieu de laisser un écran vide */
+function fatal(kind, e) {
+  console.error('BOOT', e && e.stack || e || kind); if ($('#fatal')) return; const v = document.createElement('div'); v.id = 'fatal';
+  v.innerHTML = `<div><h2>${kind === 'gl' ? 'La 3D est bloquée' : "Le jeu n'a pas pu démarrer"}</h2><p>${kind === 'gl' ? "Dans Chrome : Paramètres, Système, active « Utiliser l'accélération graphique si disponible », puis relance Chrome." : 'Vérifie ta connexion, puis réessaie.'}</p><button class="btn green">Réessayer</button></div>`;
+  v.querySelector('button').onclick = () => location.reload(); $('#app').appendChild(v);
+}
+let _try = 0;
+function boot(data) {
+  if (!window.THREE) return fatal('lib');
+  try { W.renderer = makeRenderer($('#c'), {}); } catch (e) { // refus passager : on recommence avec un canevas neuf
+    if (_try++ > 4) return fatal('gl', e); const c = $('#c'); c.replaceWith(c.cloneNode()); setTimeout(boot, 300 * _try, data); return;
+  }
+  try { start(data || {}); } catch (e) { fatal('err', e); }
+}
+{ const hot = window.claude && window.claude.hot; if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data); }

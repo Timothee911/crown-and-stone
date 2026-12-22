@@ -6,11 +6,14 @@
    Si le téléphone est tenu en portrait, toute l'application (#app) est tournée de 90°.
    VP.w / VP.h donnent la taille logique (paysage) ; VP.pt convertit un point de l'écran. */
 const VP = {
-  w: innerWidth, h: innerHeight, rot: false,
+  w: innerWidth, h: innerHeight, rot: false, s: 1,
   update() {
     const W0 = innerWidth, H0 = innerHeight; VP.rot = H0 > W0;
     VP.w = VP.rot ? H0 : W0; VP.h = VP.rot ? W0 : H0; VP.sw = W0;
-    const de = document.documentElement; de.classList.toggle('rot', VP.rot); de.classList.toggle('vp-short', VP.h < 430); de.classList.toggle('vp-narrow', VP.w < 700); de.classList.toggle('vp-tiny', VP.w < 560);
+    // l'interface est dessinée pour au moins 600 × 330 puis mise à l'échelle : même disposition sur tous les téléphones
+    VP.s = Math.min(1, VP.w / 600, VP.h / 330); if (VP.w > 1000 && VP.h > 560) VP.s = Math.min(1.35, VP.w / 1000, VP.h / 560);
+    const de = document.documentElement, uw = VP.w / VP.s, uh = VP.h / VP.s; de.style.setProperty('--s', VP.s.toFixed(4)); de.style.setProperty('--uh', uh.toFixed(1) + 'px');
+    de.classList.toggle('rot', VP.rot); de.classList.toggle('vp-short', uh < 480); de.classList.toggle('vp-low', uh < 372); de.classList.toggle('vp-narrow', uw < 700);
     const app = document.getElementById('app');
     if (app) { app.style.width = VP.w + 'px'; app.style.height = VP.h + 'px'; app.style.transform = VP.rot ? `translateX(${W0}px) rotate(90deg)` : ''; }
   },

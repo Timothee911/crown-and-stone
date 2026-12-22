@@ -1,0 +1,12 @@
+{
+  "name": "Crown & Stone",
+  "short_name": "Crown & Stone",
+  "lang": "fr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#163a78",
+  "theme_color": "#163a78",
+  "icons": [{ "src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }, { "src": "favicon-512.png", "sizes": "512x512", "type": "image/png" }]
+}
