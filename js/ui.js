@@ -15,7 +15,31 @@ function chips(cost) {
 }
 function timeChip(s) { return `<span class="time">${ico('clock')}${fmtTime(s)}</span>`; }
 
+/* défilement au doigt ou à la souris, dans le bon sens même quand l'écran est tourné, avec un peu d'élan */
+UI.dragScroll = function () {
+  let d = null, raf = 0; const box = t => { for (let e = t; e && e.closest; e = e.parentElement) { if (!e.matches('.shop-row, .gal, .p-body, .lu-scroll')) continue; const x = e.scrollWidth - e.clientWidth > 2, y = e.scrollHeight - e.clientHeight > 2; if (e.matches('.shop-row, .gal') ? x : y) return e; } return null; };
+  const chain = t => { const a = box(t); if (!a) return null; return { h: a.matches('.shop-row, .gal') ? a : null, v: a.matches('.shop-row, .gal') ? box(a.parentElement) : a }; };
+  addEventListener('pointerdown', e => { cancelAnimationFrame(raf); if (e.button || !e.isPrimary) return; const c = chain(e.target); d = null; if (!c) return; const p = VP.pt(e.clientX, e.clientY); d = { id: e.pointerId, c, x: p.x, y: p.y, lx: p.x, ly: p.y, t: performance.now(), v: 0, el: null }; }, true);
+  addEventListener('pointermove', e => {
+    if (!d || e.pointerId !== d.id) return; const p = VP.pt(e.clientX, e.clientY), mx = p.x - d.x, my = p.y - d.y;
+    if (!d.el) { if (Math.hypot(mx, my) < 7) return; d.hor = Math.abs(mx) > Math.abs(my) && !!d.c.h || !d.c.v; d.el = d.hor ? d.c.h : d.c.v; if (!d.el) { d = null; return; } d.lx = p.x; d.ly = p.y; return; }
+    const k = (d.hor ? d.lx - p.x : d.ly - p.y) / VP.s, n = performance.now(), dt = Math.max(4, n - d.t); d.el[d.hor ? 'scrollLeft' : 'scrollTop'] += k; d.v = d.v * .6 + k / dt * .4; d.lx = p.x; d.ly = p.y; d.t = n;
+  }, true);
+  const end = e => {
+    if (!d || e.pointerId !== d.id) return; const q = d; d = null; if (!q.el) return; UI._drag = performance.now(); let v = performance.now() - q.t > 70 ? 0 : clamp(q.v, -3, 3), l = performance.now();
+    const go = () => { const n = performance.now(), dt = n - l; l = n; q.el[q.hor ? 'scrollLeft' : 'scrollTop'] += v * dt; v *= Math.exp(-dt / 260); if (Math.abs(v) > .03 && q.el.isConnected) raf = requestAnimationFrame(go); }; if (v) go();
+  };
+  addEventListener('pointerup', end, true); addEventListener('pointercancel', end, true);
+  addEventListener('click', e => { if (performance.now() - (UI._drag || -1e9) < 250) { e.stopPropagation(); e.preventDefault(); } }, true); // glisser n'est pas toucher
+  addEventListener('dragstart', e => e.preventDefault());
+};
+/* flèches du menu Construire : visibles seulement s'il reste des bâtiments de ce côté */
+UI.shopArrows = function () {
+  const r = $('#shopRow'), m = r.scrollWidth - r.clientWidth; $('.sh-ar.l').hidden = r.scrollLeft < 6; $('.sh-ar.r').hidden = r.scrollLeft > m - 6;
+};
 UI.init = function () {
+  UI.dragScroll(); $('#shopRow').addEventListener('scroll', UI.shopArrows); addEventListener('resize', () => setTimeout(UI.shopArrows, 400));
+  for (const [c, s] of [['l', -1], ['r', 1]]) $('.sh-ar.' + c).onclick = () => { const r = $('#shopRow'); r.scrollBy({ left: s * r.clientWidth * .75, behavior: 'smooth' }); };
   $('#btnBuild').onclick = () => UI.openShop();
   $('#shopRow').addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.currentTarget.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
   $('#btnProfile').onclick = () => UI.openSettings();
@@ -319,7 +343,7 @@ UI.renderShop = function (first) {
       <span class="bc-th" data-th="${d.id}">${img ? `<img alt="" src="${img}">` : '<span class="ph"></span>'}${badge}${st.locked || st.full ? '' : `<span class="bc-time">${ico('clock')}${fmtTime(durFor(d, 1))}</span>`}</span>
       <span class="bc-body"><b class="bc-name">${d.name}</b><span class="bc-role">${ico(role.i)}<span>${role.t}</span></span><span class="bc-foot">${foot}</span></span></button>`;
   }).join('');
-  row.scrollLeft = keep;
+  row.scrollLeft = keep; UI.shopArrows();
   UI.fillThumbs();
 };
 UI.updateShopStates = function () { UI.renderShop(false); };
