@@ -14,6 +14,10 @@ const VP = {
     VP.s = Math.min(1, VP.w / 600, VP.h / 330); if (VP.w > 1000 && VP.h > 560) VP.s = Math.min(1.35, VP.w / 1000, VP.h / 560);
     const de = document.documentElement, uw = VP.w / VP.s, uh = VP.h / VP.s; de.style.setProperty('--s', VP.s.toFixed(4)); de.style.setProperty('--uh', uh.toFixed(1) + 'px');
     de.classList.toggle('rot', VP.rot); de.classList.toggle('vp-short', uh < 480); de.classList.toggle('vp-low', uh < 372); de.classList.toggle('vp-narrow', uw < 700);
+    // Android : si le téléphone a déjà retiré la bande de la caméra, ne pas laisser une deuxième marge
+    if (!VP.ins) { VP.ins = document.createElement('i'); VP.ins.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;width:0;height:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px)'; de.appendChild(VP.ins); }
+    const cs = getComputedStyle(VP.ins), ios = window.CSS && CSS.supports('-webkit-touch-callout', 'none'), it = parseFloat(cs.paddingTop) || 0, ih = Math.max(parseFloat(cs.paddingLeft) || 0, parseFloat(cs.paddingRight) || 0);
+    de.style.setProperty('--cv', !ios && it && screen.height - H0 >= it - 2 ? 0 : 1); de.style.setProperty('--ch', !ios && ih && screen.width - W0 >= ih - 2 ? 0 : 1);
     const app = document.getElementById('app');
     if (app) { app.style.width = VP.w + 'px'; app.style.height = VP.h + 'px'; app.style.transform = VP.rot ? `translateX(${W0}px) rotate(90deg)` : ''; }
   },

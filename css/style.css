@@ -12,11 +12,11 @@
   --good: #3c8d1f; --bad: #c8321f;
   --fd: Grenze, Georgia, serif; --fb: 'Alegreya Sans', 'Segoe UI', system-ui, sans-serif;
   --frame: 0 0 0 1.5px var(--edge), inset 0 0 0 1px var(--gold-l);
-  --sat: calc(env(safe-area-inset-top, 0px) / var(--s, 1)); --sab: calc(env(safe-area-inset-bottom, 0px) / var(--s, 1)); --sal: calc(env(safe-area-inset-left, 0px) / var(--s, 1)); --sar: calc(env(safe-area-inset-right, 0px) / var(--s, 1));
+  --sat: calc(var(--cv, 1) * env(safe-area-inset-top, 0px) / var(--s, 1)); --sab: calc(env(safe-area-inset-bottom, 0px) / var(--s, 1)); --sal: calc(var(--ch, 1) * env(safe-area-inset-left, 0px) / var(--s, 1)); --sar: calc(var(--ch, 1) * env(safe-area-inset-right, 0px) / var(--s, 1));
   color-scheme: light;
 }
 /* téléphone tenu en portrait : l'app est tournée, les marges de sécurité tournent avec elle */
-.rot { --sat: calc(env(safe-area-inset-right, 0px) / var(--s, 1)); --sar: calc(env(safe-area-inset-bottom, 0px) / var(--s, 1)); --sab: calc(env(safe-area-inset-left, 0px) / var(--s, 1)); --sal: calc(env(safe-area-inset-top, 0px) / var(--s, 1)); }
+.rot { --sat: calc(var(--ch, 1) * env(safe-area-inset-right, 0px) / var(--s, 1)); --sar: calc(env(safe-area-inset-bottom, 0px) / var(--s, 1)); --sab: calc(var(--ch, 1) * env(safe-area-inset-left, 0px) / var(--s, 1)); --sal: calc(var(--cv, 1) * env(safe-area-inset-top, 0px) / var(--s, 1)); }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; overflow: hidden; overflow: clip; background: #16301b; color: var(--ink); font: 500 16px/1.25 var(--fb); font-variant-numeric: lining-nums tabular-nums; touch-action: none; overscroll-behavior: none; user-select: none; -webkit-user-select: none; }
 #app { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; overflow: hidden; overflow: clip; transform-origin: 0 0; }

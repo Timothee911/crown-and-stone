@@ -79,6 +79,8 @@ function stepActor(a, dt, t) {
     else if (d < .07) { a.path.shift(); if (!a.path.length && a.onArrive) { const f = a.onArrive; a.onArrive = null; f(a); } }
     else {
       const off = turnTo(o, Math.atan2(dx, dz), dt); const s = Math.min(d, a.spd * dt * (off > 1.2 ? .25 : 1));
+      // poussé hors de sa ligne, il allait couper le coin d'un bâtiment : nouveau trajet
+      if (!a.outside && a.goal && freeAt(o.position.x, o.position.z) && !freeAt(o.position.x + dx / d * s, o.position.z + dz / d * s) && goTo(a, a.goal.x, a.goal.z, a.face)) return;
       a.moving = true; o.position.x += dx / d * s; o.position.z += dz / d * s; o.position.y = groundY(o.position.x, o.position.z);
     }
   } else if (a.face !== undefined && a.face !== null) turnTo(o, a.face, dt, 5);
