@@ -43,16 +43,15 @@ UI.init = function () {
     else if (a === 'gate') { G.S.gateOpen = !G.S.gateOpen; save(); UI.refresh(); }
     else if (a === 'patrol') { startPatrol(+el.dataset.k); if (G.S.patrol && UI.open) UI.closeModal(); }
     else if (a === 'claim') { claimLoot(); if (UI.open === 'panel') UI.closeModal(); }
-    else if (a === 'stance') { setStance(el.dataset.s); UI.refresh(); }
-    else if (a === 'salute') { for (const t of G.troops) if (t.type === el.dataset.u && t.obj.userData.act) t.obj.userData.act(); }
     else if (a === 'mk') { UI.mk[el.dataset.k] = el.dataset.r; if (UI.mk.from === UI.mk.to) UI.mk[el.dataset.k === 'from' ? 'to' : 'from'] = RES.find(r => r !== el.dataset.r); UI.renderPanel(); }
     else if (a === 'trade') trade(UI.mk.from, UI.mk.to, G.S.res[UI.mk.from] * +el.dataset.p);
     else if (a === 'tab') { UI.shopTab = el.dataset.t; UI.renderShop(); }
     else if (a === 'place') UI.tryPlace(el.dataset.t, el);
     else if (a === 'closeShop') UI.closeShop();
     else if (a === 'unit') { UI.armySel = el.dataset.u; UI.renderArmy(); }
-    else if (a === 'speed') { G.S.speed = G.S.speed === 10 ? 1 : 10; save(); UI.renderSettings(); }
     else if (a === 'reset') { if (el.dataset.step === '1') { el.dataset.step = '2'; el.textContent = 'Confirmer : tout effacer'; el.classList.add('red'); } else resetGame(); }
+    else if (a === 'login') { save(); location.href = VG_SITE + '?retour=' + encodeURIComponent(location.href) + '#connexion'; }
+    else if (a === 'vgsite') { save(); location.href = VG_SITE; }
     else if (a === 'openShop') UI.openShop();
     else if (a === 'army') { if (el.dataset.u) UI.armySel = el.dataset.u; deselect(); UI.openArmy(); }
   });
@@ -69,10 +68,9 @@ UI.refresh = function () {
 let _hudKey = '';
 UI.hud = function () {
   const S = G.S; const lvl = hdvLevel();
-  $('#hdvNum').textContent = lvl; const nm = HDV_NAMES[lvl]; if ($('#cityName').textContent !== nm) $('#cityName').textContent = nm;
+  $('#hdvNum').textContent = lvl; if (UI.rk !== rankOf()) { UI.rk = rankOf(); $('#btnProfile').innerHTML = avatarSvg(UI.rk, ''); } const nm = HDV_NAMES[lvl]; if ($('#cityName').textContent !== nm) $('#cityName').textContent = nm;
   for (const r of RES) {
     const cap = capacity(r), v = Math.floor(S.res[r]);
-    $('#v-' + r).textContent = fmtNum(v);
     $('#b-' + r).style.width = Math.min(100, v / cap * 100) + '%';
     $('.rtile[data-r="' + r + '"]').classList.toggle('full', v >= cap);
   }
@@ -82,15 +80,22 @@ UI.hud = function () {
   const rd = readyStores().length; $('#btnCollect').hidden = rd < 2; $('#colN').textContent = rd;
   UI.objective();
 };
-/* ressources qui volent jusqu'au compteur */
+/* ressources qui jaillissent du bâtiment et filent en arc jusqu'au compteur */
 UI.flyRes = function (r, p, n) {
   const tile = $('.rtile[data-r="' + r + '"] .ico'); if (!tile) return; const q = tile.getBoundingClientRect(), t = VP.pt(q.left + q.width / 2, q.top + q.height / 2);
   for (let k = 0; k < n; k++) {
-    const e = document.createElement('div'); e.className = 'fly'; e.innerHTML = ico(r); $('#ui').appendChild(e);
-    const sx = p.x + (Math.random() - .5) * 60, sy = p.y + (Math.random() - .5) * 40, a = e.animate([{ transform: `translate(${p.x}px,${p.y}px) scale(.3)`, opacity: 0 }, { transform: `translate(${sx}px,${sy}px) scale(1)`, opacity: 1, offset: .3, easing: 'cubic-bezier(.5,0,.8,.5)' }, { transform: `translate(${t.x}px,${t.y}px) scale(.7)`, opacity: 1 }], { duration: 750 + k * 70, fill: 'both' });
-    a.onfinish = () => { e.remove(); if (!k) UI.pulseRes(r); };
+    const e = document.createElement('div'); e.className = 'fly'; e.innerHTML = ico(r); $('#ui').appendChild(e); const a = k / n * 6.283 + Math.random(), sx = p.x + Math.cos(a) * (26 + Math.random() * 26), sy = p.y - 14 + Math.sin(a) * (18 + Math.random() * 16), mx = (sx + t.x) / 2 + (Math.random() - .5) * 120, my = Math.min(sy, t.y) + 30 + Math.random() * 50, F = [{ transform: `translate(${p.x}px,${p.y}px) scale(.2)`, opacity: 0, offset: 0, easing: 'cubic-bezier(.2,1.6,.5,1)' }, { transform: `translate(${sx}px,${sy}px) scale(1.25)`, opacity: 1, offset: .32 }];
+    for (let i = 1; i <= 6; i++) { const u = i / 6, w = u * u, x = (1 - w) * (1 - w) * sx + 2 * w * (1 - w) * mx + w * w * t.x, y = (1 - w) * (1 - w) * sy + 2 * w * (1 - w) * my + w * w * t.y; F.push({ transform: `translate(${x}px,${y}px) scale(${1.25 - w * .5})`, opacity: 1, offset: .4 + u * .6 }); }
+    e.animate(F, { duration: 850 + k * 55, fill: 'both' }).onfinish = () => { e.remove(); UI.pulseRes(r); };
   }
 };
+/* le compteur monte quand les ressources arrivent */
+UI.shown = {}; UI.hold = {};
+UI.holdRes = (r, ms) => { UI.hold[r] = Math.max(UI.hold[r] || 0, performance.now() + ms); };
+UI.countRes = function () {
+  const now = performance.now(); for (const r of RES) { const v = G.S.res[r]; let s = UI.shown[r]; if (s === undefined || v < s) s = v; else if (now > (UI.hold[r] || 0)) s = v - s < 1 ? v : s + (v - s) * .14; UI.shown[r] = s; const e = $('#v-' + r), x = fmtNum(s); if (e.textContent !== x) e.textContent = x; }
+};
+UI.popBubble = function (id) { const e = UI.bubbles[id]; if (!e) return; delete UI.bubbles[id]; e.classList.add('pop'); e.onclick = null; setTimeout(() => e.remove(), 260); };
 UI.pulseRes = function (r) { const e = $('.rtile[data-r="' + r + '"]'); e.classList.remove('hit'); void e.offsetWidth; e.classList.add('hit'); };
 UI.objective = function () {
   const S = G.S, lvl = hdvLevel(), has = t => S.blds.some(b => b.type === t), one = t => S.blds.find(b => b.type === t);
@@ -113,6 +118,7 @@ UI.objective = function () {
   UI.goal = go; if ($('#objText').textContent !== txt) $('#objText').textContent = txt; $('#objective').hidden = !!G.place || !!UI.open || !!G.sel;
 };
 UI.toast = function (msg, kind) {
+  for (const q of $('#toasts').children) if (q.textContent === msg) return; // déjà affiché
   const t = document.createElement('div'); t.className = 'toast ' + (kind || ''); t.textContent = msg;
   const box = $('#toasts'); box.appendChild(t); while (box.children.length > 3) box.firstChild.remove();
   setTimeout(() => t.remove(), 3100);
@@ -135,11 +141,7 @@ const upBar = u => `<div class="progress"><span class="pg-bar" style="width:${up
 
 UI.renderSheet = function () {
   const ref = G.sel; let name, sub, bar = '', act = '';
-  if (ref && ref.kind === 'unit') {
-    const U = UNITS[ref.u], n = G.S.units[ref.u]; if (!n) { deselect(); return; } const r = G.S.stance === 'rally';
-    name = U.name; sub = 'Niveau ' + unitLevel(ref.u); bar = '<div class="ab-tip">Touche le sol pour les y envoyer</div>';
-    act = pan('unit', 'info', 'Infos') + abtn('salute', 'sword', 'Exercice', { a: `data-u="${ref.u}"` }) + abtn('stance', r ? 'people' : 'flag', r ? 'Disperser' : 'Rassembler', { a: `data-s="${r ? 'free' : 'rally'}"` }) + abtn('army', 'helmet', 'Armée', { a: `data-u="${ref.u}"` });
-  } else {
+  {
     const ent = getEnt(ref); if (!ent) { deselect(); return; } const o = ent.obj, d = ent.d, L = o.level, isB = ent.kind === 'bld', info = upInfo(ent);
     name = d.id === 'townhall' ? HDV_NAMES[L] : d.name; sub = o.up && !L ? 'En construction' : 'Niveau ' + L; if (o.up) bar = upBar(o.up);
     act = pan('info', 'info', 'Infos');
@@ -198,10 +200,6 @@ const PANELS = {
   market() { const ent = getEnt(G.sel); return ent && { t: 'Marché', c: 'small', h: UI.marketHtml(ent.obj.level) }; },
   bless() { const b = G.S.bless, off = b && Date.now() < b.next; return { t: 'Chapelle', c: 'small', h: `<div class="bigico">${ico('sun')}</div><p class="lead mid" id="blTxt">${UI.blessTxt()}</p>`, f: `<button class="btn green ${off ? 'off' : ''}" data-act="bless" id="blBtn"><span class="bt">Bénir le domaine</span></button>` }; },
   patrol() { return { t: 'Patrouille', c: 'small', h: UI.patrolHtml() }; },
-  unit() {
-    const u = G.sel && G.sel.u, U = UNITS[u]; if (!U || !G.S.units[u]) return null; const L = unitLevel(u), n = G.S.units[u];
-    return { t: U.name, c: 'mid', h: `<div class="two"><div class="pic unit"><img alt="" src="${W.unitThumb(u, 320, 384)}"><span class="pic-lv">Niveau ${L}</span></div><div><p class="lead">${U.desc}</p><div class="stats">${statRow('heart', 'Vie', unitStat(U, 'hp', L))}${statRow('sword', 'Dégâts', unitStat(U, 'dmg', L))}${statRow('flag', 'Portée', U.range)}${statRow('go', 'Vitesse', U.speed)}${statRow('helmet', 'En service', n)}${statRow('shield', 'Puissance', fmtNum(n * unitPower(U, L)))}</div></div></div>` };
-  },
   res() {
     const up = allUps(), row = r => { const v = G.S.res[r], c = capacity(r), m = G.S.blds.filter(b => B[b.type].prod && B[b.type].prod.res === r && b.level >= 1 && !b.up).reduce((a, b) => a + rateOf(b) * 60, 0); return `<div class="rrow">${ico(r)}<div><div class="rr-t"><b>${RES_NAME[r]}</b><span>+${fmtNum(m)}/min</span></div><div class="progress ${v >= c ? 'full' : ''}"><span style="width:${Math.min(100, v / c * 100)}%"></span><b>${fmtNum(v)} / ${fmtNum(c)}</b></div></div></div>`; };
     return { t: 'Réserves', c: 'mid', h: `<div class="rgrid">${['wheat', 'wood', 'stone', 'gold'].map(row).join('')}</div><div class="sec">Ouvriers</div><div class="wgrid">${[0, 1].map(k => { const u = up[k], n = u && (u.kind === 'bld' ? B[u.obj.type] : SPECIAL[u.kind]).name; return `<div class="wrow">${ico('worker')}<div><b>${u ? n : 'Libre'}</b><small>${u ? 'Niveau ' + u.obj.up.to + ', encore ' + upLeft(u.obj.up) : 'Prêt pour un chantier'}</small></div></div>`; }).join('')}</div>` };
@@ -236,7 +234,7 @@ UI.patrolHtml = function () {
   const p = G.S.patrol;
   if (p && p.back) return `<p class="lead">Tes troupes sont rentrées avec du butin.</p><div class="loot">${chipsPlain(p.loot)}</div><div class="cta"><button class="btn green" data-act="claim">${ico('chest')}Prendre le butin</button></div>`;
   if (p) return `<p class="lead">Ton armée explore les environs. Elle rapportera :</p><div class="loot">${chipsPlain(p.loot)}</div><div class="progress"><span id="ptBar" style="width:${upPct(p)}"></span><b id="ptTxt">${upLeft(p)}</b></div>`;
-  if (armyPower()) return `<p class="lead">Ton armée part explorer la région et rapporte des ressources. Plus elle est puissante, plus le butin est gros.</p><div class="offers">${PATROLS.map((q, k) => `<button class="offer pt" data-act="patrol" data-k="${k}"><b>${ico('hourglass')}${fmtTime(q[0])}</b>${chipsPlain(patrolLoot(k))}<span class="go">Partir</span></button>`).join('')}</div>`;
+  if (armyPower()) return `<p class="lead">Ton armée part explorer la région et rapporte des ressources. Plus elle est puissante, plus le butin est gros.</p><div class="offers">${PATROLS.map((q, k) => `<button class="offer pt" data-act="patrol" data-k="${k}"><b>${ico('hourglass')}${fmtTime(patrolTime(k))}</b>${chipsPlain(patrolLoot(k))}<span class="go">Partir</span></button>`).join('')}</div>`;
   return `<p class="lead">Entraîne des troupes pour les envoyer chercher des ressources.</p>`;
 };
 const chipsPlain = c => '<span class="chips">' + Object.keys(c).map(r => `<span class="chip">${ico(r)}${fmtNum(c[r])}</span>`).join('') + '</span>';
@@ -275,7 +273,7 @@ UI.closeAll = function () {
 /* ---------------- menu de construction (tiroir en bas de l'écran) ---------------- */
 const CAT_ICON = { res: 'pick', sto: 'chest', mil: 'sword', sup: 'sun', dec: 'flag' };
 function roleOf(d) {
-  if (d.prod) return { i: d.prod.res, t: 'Produit ' + Math.round(prodRate(d, 1) * 60) + ' ' + RES_NAME[d.prod.res].toLowerCase() + '/min' };
+  if (d.prod) return { i: d.prod.res, t: 'Produit ' + Math.round(prodRate(d, 1) * rankMul() * 60) + ' ' + RES_NAME[d.prod.res].toLowerCase() + '/min' };
   if (d.store) return { i: d.store[0], t: 'Stocke ' + d.store.map(r => RES_NAME[r].toLowerCase()).join(' et ') };
   if (d.housing) return { i: 'people', t: 'Loge ton armée' };
   if (d.trains) return { i: 'sword', t: 'Entraîne : ' + UNITS[d.trains].name.toLowerCase() + 's' };
@@ -353,7 +351,7 @@ UI.tryPlace = function (t, el) {
 UI.openArmy = function () { if (G.sel) deselect(); if (!UI.armySel || !UNITS[UI.armySel]) UI.armySel = 'knight'; UI.renderArmy(true); };
 UI.renderArmy = function (first) {
   const lvl = hdvLevel(), h = housing(), sel = UI.armySel, U = UNITS[sel], locked = lvl < U.hdv;
-  const bl = G.S.blds.filter(b => b.type === U.bld && b.level >= 1), tb = unitLevel(sel), n = G.S.units[sel], r = G.S.stance === 'rally';
+  const bl = G.S.blds.filter(b => b.type === U.bld && b.level >= 1), tb = unitLevel(sel), n = G.S.units[sel];
   const tabs = Object.values(UNITS).map(u => `<button class="utab ${u.id === sel ? 'on' : ''} ${lvl < u.hdv ? 'locked' : ''}" data-act="unit" data-u="${u.id}"><img alt="" src="${W.unitThumb(u.id)}"><b>${u.name}</b>${lvl < u.hdv ? ico('lock') : `<i>${G.S.units[u.id]}</i>`}</button>`).join('');
   const best = bl.slice().sort((a, b) => a.q.length - b.q.length)[0], wait = bl.reduce((a, b) => a + b.q.length, 0);
   const right = `<div class="armybar"><div class="pw">${ico('sword')}<span>Puissance</span><b>${armyPower().toLocaleString('fr-FR')}</b></div><div class="house">${ico('people')}<div class="progress"><span style="width:${h.cap ? Math.min(100, h.used / h.cap * 100) : 0}%"></span><b>${h.used} / ${h.cap} places</b></div></div></div>
@@ -361,7 +359,6 @@ UI.renderArmy = function (first) {
     <div class="stats">${statRow('heart', 'Vie', unitStat(U, 'hp', tb))}${statRow('sword', 'Dégâts', unitStat(U, 'dmg', tb))}${statRow('flag', 'Portée', U.range)}${statRow('go', 'Vitesse', U.speed)}${statRow('people', 'Places', U.space)}${statRow('hourglass', 'Durée', fmtTime(trainTime(U)))}</div>
     ${locked ? `<p class="why">${ico('lock')}Débloqué à l'hôtel de ville niveau ${U.hdv}.</p>` : !best ? `<p class="why">Il faut d'abord construire : ${B[U.bld].name}.</p><div class="cta"><button class="btn green" data-act="openShop">${ico('hammer')}Construire</button></div>`
       : `<div class="cta">${chips(U.cost)}<button class="btn green" data-act="train" data-id="${best.id}" data-u="${sel}">Entraîner</button><button class="btn green x5" data-act="train" data-n="5" data-id="${best.id}" data-u="${sel}">× 5</button></div>${wait ? `<p class="note">${wait} en formation.</p>` : ''}`}
-    <div class="sec">Ordres</div><div class="seg"><button class="${r ? '' : 'on'}" data-act="stance" data-s="free">${ico('people')}Quartier libre</button><button class="${r ? 'on' : ''}" data-act="stance" data-s="rally">${ico('flag')}En rangs</button></div>
     <div class="sec">Patrouille</div>${UI.patrolHtml()}`;
   if (first) UI.setModal('Armée', `<div class="army2"><div class="a-left"><div class="stage" id="stage"><div class="cap"><h3></h3><small></small></div></div><div class="utabs"></div></div><div id="armyR"></div></div>`, 'army');
   $('#panel .utabs').innerHTML = tabs; $('#armyR').innerHTML = right; $('#stage h3').textContent = U.name; $('#stage small').textContent = U.sub;
@@ -410,16 +407,31 @@ UI.showUnlock = function (level) {
 };
 
 /* réglages */
+/* compte Vortex Games, dans Profil > Paramètres */
+const VG_SITE = 'https://timothee911.github.io/Vortex-Games/', escT = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+UI.account = () => { const s = accUid() && window.TimAccount.session(); return s ? { name: s.pseudo || (s.email || '').split('@')[0] || 'Mon compte', email: s.email || '', photo: /^https:\/\/[^\s"'<>]+$/.test(s.photo || '') ? s.photo : '' } : null; };
+UI.accountRow = function () {
+  if (!window.TimAccount) return ''; const a = UI.account();
+  if (!a) return `<div class="opt acc"><i class="acc-a off">${ico('people')}</i><span><b>Pas connecté</b>Ta progression n'est pas gardée. Connecte-toi pour la retrouver partout.</span><button class="btn green" data-act="login">Se connecter</button></div>`;
+  const d = document.querySelector('#tim-acc .d'), bad = d && /\b(err|nodb|big)\b/.test(d.className);
+  return `<div class="opt acc"><i class="acc-a">${a.photo ? `<img src="${escT(a.photo)}" alt="">` : escT(a.name[0].toUpperCase())}</i><span><b>Connecté : ${escT(a.name)}</b>${escT(a.email)}<em class="${bad ? 'bad' : ''}">${bad ? 'Sauvegarde en ligne impossible' : 'Progression sauvegardée en ligne'}</em></span><button class="btn blue" data-act="vgsite">Mon compte</button></div>`;
+};
+/* recommencer : ce que l'on gagne au prochain rang, et l'échelle des rangs */
+UI.resetRow = function () {
+  const r = rankOf(), N = RANKS[r + 1], ok = canReset(), m = N && fmtMul(N.m);
+  const top = N ? `<div class="opt rst"><i class="rst-a">${avatarSvg(r + 1, '_n')}</i><span><b>Recommencer : rang ${N.n}</b>Ton domaine repart de zéro, mais tu gagnes pour toujours :<ul><li>Production ${m}</li><li>Chantiers ${m}</li><li>Entraînement ${m}</li><li>Patrouilles ${m}</li></ul></span><button class="btn ${ok ? 'green' : 'off'}" ${ok ? 'data-act="reset" data-step="1"' : 'disabled'}>${ok ? 'Recommencer' : 'Niveau ' + RESET_LVL + ' requis'}</button></div>`
+    : `<div class="opt rst"><i class="rst-a">${avatarSvg(r, '_n')}</i><span><b>Rang Légende atteint</b>C'est le dernier rang : toutes les vitesses sont ${fmtMul(RANKS[r].m)}.</span></div>`;
+  return top + `<div class="ranks">${RANKS.slice(1).map((R, i) => `<div class="${i + 1 < r ? 'got' : i + 1 === r ? 'got cur' : ''}">${avatarSvg(i + 1, '_r' + i)}<b>${R.n}</b><small>${fmtMul(R.m)}</small></div>`).join('')}</div>`;
+};
 UI.openSettings = function () { if (G.sel) deselect(); UI.tab = 'dom'; UI.renderSettings(true); };
 UI.renderSettings = function (first) {
   const lvl = hdvLevel(); const nb = G.S.blds.filter(b => b.level >= 1).length; const tot = Object.values(G.S.units).reduce((a, b) => a + b, 0);
   const tile = (i, v, l) => `<div class="tile">${ico(i)}<b>${v}</b><small>${l}</small></div>`, T = UI.tab;
-  const body = T === 'dom' ? `<div class="who"><div class="who-a">${$('#btnProfile').innerHTML.replace(/id="(\w+)"/g, 'id="$1_2"').replace(/url\(#(\w+)\)/g, 'url(#$1_2)')}</div><div><h3>${HDV_NAMES[lvl]}</h3><p>Hôtel de ville niveau ${lvl} sur ${MAX_HDV}</p><div class="pips">${Array.from({ length: MAX_HDV }, (_, k) => `<i class="${k < lvl ? 'on' : ''}"></i>`).join('')}</div></div></div>
+  const body = T === 'dom' ? `<div class="who"><div class="who-a">${avatarSvg(rankOf(), '_2')}</div><div><h3>${UI.account() ? escT(UI.account().name) : HDV_NAMES[lvl]}</h3><p>${UI.account() ? HDV_NAMES[lvl] + ', h' : 'H'}ôtel de ville niveau ${lvl} sur ${MAX_HDV}</p><p class="rk"><b>${rankOf()} reset${rankOf() > 1 ? 's' : ''}</b>${rankOf() ? `<b class="r${rankOf()}">Empereur ${RANKS[rankOf()].n}</b>` : ''}<b>Vitesse ${fmtMul(rankMul())}</b></p><div class="pips">${Array.from({ length: MAX_HDV }, (_, k) => `<i class="${k < lvl ? 'on' : ''}"></i>`).join('')}</div></div></div>
       <div class="tiles">${tile('shield', cityPower().toLocaleString('fr-FR'), 'Puissance')}${tile('castle', nb, 'Bâtiments')}${tile('helmet', tot, 'Troupes')}${tile('wall', G.S.walls.level, 'Niveau des remparts')}${tile('gate', G.S.gate.level, 'Niveau de la porte')}${tile('worker', WORKERS, 'Ouvriers')}</div>`
-    : T === 'help' ? `<div class="helps">${[['castle', 'Zoomer', 'Pince avec deux doigts, ou utilise la molette.'], ['move', 'Se déplacer', 'Une fois zoomé, glisse un doigt sur le terrain.'], ['chest', 'Récolter', 'Touche une bulle, ou le bouton Récolter pour tout prendre.'], ['up', 'Améliorer', 'Touche un bâtiment, les remparts ou la porte.'], ['helmet', 'Commander', "Touche une troupe, puis le sol, pour l'y envoyer."], ['map', 'Patrouiller', 'Touche la porte pour envoyer ton armée chercher du butin.']].map(x => `<div>${ico(x[0])}<span><b>${x[1]}</b>${x[2]}</span></div>`).join('')}</div>`
-    : `<div class="opt">${ico('hourglass')}<span><b>Mode découverte ×10</b>Accélère la production et les chantiers pour visiter les niveaux élevés plus vite.</span><button class="sw ${G.S.speed === 10 ? 'on' : ''}" data-act="speed" role="switch" aria-checked="${G.S.speed === 10}" aria-label="Mode découverte"><i></i></button></div>
-      <div class="opt">${ico('scroll')}<span><b>Recommencer la partie</b>Efface ton domaine et repart de zéro.</span><button class="btn blue" data-act="reset" data-step="1">Recommencer</button></div>`;
-  const html = `<div class="seg s3">${[['dom', 'castle', 'Domaine'], ['help', 'info', 'Aide'], ['opt', 'gear', 'Options']].map(x => `<button class="${T === x[0] ? 'on' : ''}" data-act="ptab" data-t="${x[0]}">${ico(x[1])}${x[2]}</button>`).join('')}</div>${body}`;
+    : T === 'help' ? `<div class="helps">${[['castle', 'Zoomer', 'Pince avec deux doigts, ou utilise la molette.'], ['move', 'Se déplacer', 'Une fois zoomé, glisse un doigt sur le terrain.'], ['chest', 'Récolter', 'Touche une bulle, ou le bouton Récolter pour tout prendre.'], ['up', 'Améliorer', 'Touche un bâtiment, les remparts ou la porte.'], ['helmet', 'Entraîner', 'Touche la bulle Zzz d\'un bâtiment militaire pour former des troupes.'], ['map', 'Patrouiller', 'Touche la porte pour envoyer ton armée chercher du butin.']].map(x => `<div>${ico(x[0])}<span><b>${x[1]}</b>${x[2]}</span></div>`).join('')}</div>`
+    : `${UI.accountRow()}${UI.resetRow()}`;
+  const html = `<div class="seg s3">${[['dom', 'castle', 'Domaine'], ['help', 'info', 'Aide'], ['opt', 'gear', 'Paramètres']].map(x => `<button class="${T === x[0] ? 'on' : ''}" data-act="ptab" data-t="${x[0]}">${ico(x[1])}${x[2]}</button>`).join('')}</div>${body}`;
   if (first) { UI.setModal('Profil', html, 'settings'); $('#panel').classList.add('mid'); } else $('#pbody').innerHTML = html;
 };
 
@@ -436,6 +448,7 @@ UI.updatePlaceBar = function () {
 
 /* ---------------- étiquettes (chrono + bulles) ---------------- */
 UI.updateLabels = function () {
+  UI.countRes(); { const z = (1 - .3 * clamp((W.view.dist - 34) / (W.HOME.dist - 34), 0, 1)).toFixed(2); if (z !== UI.lz) { UI.lz = z; $('#labels').style.setProperty('--z', z); } }
   const box = $('#labels'); const now = Date.now(); const seen = new Set();
   const ups = allUps();
   for (const u of ups) {
@@ -444,7 +457,7 @@ UI.updateLabels = function () {
     if (!el) { el = UI.labels[key] = document.createElement('div'); el.className = 'wl timer'; el.innerHTML = `<div class="tl">${ico('hammer')}<span class="tt"></span></div><div class="tb"><span></span></div>`; box.appendChild(el); }
     let x, y, z;
     if (u.kind === 'bld') { const h = G.hold[u.id]; if (!h) continue; x = h.position.x; z = h.position.z; y = (h.userData.scaf && h.userData.scaf.visible ? h.userData.scaf.userData.top : 2.6) + .5; }
-    else if (u.kind === 'walls') { x = -9; z = 16; y = (W.wallH || 3) + 1.2; } else { x = 0; z = 16; y = 5.2; }
+    else if (u.kind === 'walls') { [x, z] = sideXZ(6, 0, 0); y = (W.wallH || 3) + 1.2; } else { x = 0; z = WC; y = 4.6; }
     const p = W.toScreen(x, y, z); el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; el.style.display = p.vis ? '' : 'none';
     const o = u.obj; el.querySelector('.tt').textContent = fmtLeft((o.up.end - now) / 1000);
     el.querySelector('.tb > span').style.width = ((1 - (o.up.end - now) / (o.up.total * 1000)) * 100).toFixed(1) + '%';
@@ -456,6 +469,12 @@ UI.updateLabels = function () {
     const tx = UNITS[q.u].name + (b.q.length > 1 ? ' ×' + b.q.length : ''); if (el._t !== tx) { el._t = tx; el.querySelector('.tq').innerHTML = ico('helmet') + tx; }
     const p = W.toScreen(h.position.x, 3.2, h.position.z); el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; el.style.display = p.vis ? '' : 'none';
     el.querySelector('.tb > span').style.width = (100 - Math.max(0, (q.end - now) / 1000) / (q.s || UNITS[q.u].time) * 100).toFixed(1) + '%';
+  }
+  // cour d'entraînement : « prêt » quand la troupe est formée, « Zzz » quand personne ne s'entraîne
+  for (const b of G.S.blds) {
+    if (!B[b.type].trains || b.level < 1 || b.up || b.q.length || G.place && G.place.moving === b.id || G.sel && G.sel.id === b.id) continue; const h = G.hold[b.id]; if (!h) continue; const rd = !!b.ready, key = (rd ? 'r' : 'z') + b.id; seen.add(key); let el = UI.labels[key];
+    if (!el) { el = UI.labels[key] = document.createElement('button'); el.className = rd ? 'idle ready' : 'idle'; el.setAttribute('aria-label', rd ? 'Troupe prête' : 'Au repos : entraîner'); el.innerHTML = rd ? ico('check') : '<i>Z</i><i>z</i><i>z</i>'; el.onpointerdown = ev => ev.stopPropagation(); el.onclick = ev => { ev.stopPropagation(); if (b.ready) { b.ready = 0; save(); return; } select({ kind: 'bld', id: b.id }); UI.openPanel('train'); }; box.appendChild(el); }
+    const p = W.toScreen(h.position.x, 2.5, h.position.z - .6); el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; el.style.display = p.vis ? '' : 'none';
   }
   // patrouille : compte à rebours puis coffre de butin à la porte
   const pt = G.S.patrol;
@@ -475,7 +494,7 @@ UI.updateLabels = function () {
     if (b.stored < readyAt(b)) continue;
     bseen.add(b.id); const h = G.hold[b.id]; if (!h) continue;
     let el = UI.bubbles[b.id];
-    if (!el) { el = UI.bubbles[b.id] = document.createElement('button'); el.className = 'bubble'; el.setAttribute('aria-label', 'Récolter'); el.innerHTML = ico(d.prod.res); el.onpointerdown = ev => ev.stopPropagation(); el.onclick = ev => { ev.stopPropagation(); collect(b.id); }; box.appendChild(el); }
+    if (!el) { el = UI.bubbles[b.id] = document.createElement('button'); el.className = 'bubble'; el.setAttribute('aria-label', 'Récolter'); el.innerHTML = ico(d.prod.res); el.onpointerdown = ev => ev.stopPropagation(); el.onclick = ev => { ev.stopPropagation(); collectType(b.id); }; box.appendChild(el); }
     const p = W.toScreen(h.position.x, 2.7, h.position.z); el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; el.style.display = p.vis ? '' : 'none';
     if (b.up || (G.place && G.place.moving === b.id)) el.style.display = 'none'; el.classList.toggle('full', G.S.res[d.prod.res] >= capacity(d.prod.res) - 1);
   }

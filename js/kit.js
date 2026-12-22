@@ -184,11 +184,23 @@ function win(p, x, y, z, w, h, ry) {
   bx(g, .025, h, .07, 'woodDark', 0, .04, 0); bx(g, w, .025, .07, 'woodDark', 0, h / 2 + .04, 0);
   return g;
 }
-function pad(g, S, kind) {
-  const m = kind || 'dirt';
-  const o = pr(new THREE.Mesh(new THREE.BoxGeometry(S * .98, .05, S * .98), mat(m)));
-  scaleUV(o.geometry, S / 2.2, S / 2.2);
-  o.position.y = .025; o.castShadow = false; g.add(o); return o;
+const _padGeo = {}, _tufts = [], _leafM = {};
+const leafMat = hex => _leafM[hex] || (_leafM[hex] = new THREE.MeshStandardMaterial({ color: lin(hex), roughness: 1, side: THREE.DoubleSide }));
+function tuftGeo(v) { // petit buisson : feuilles pointues disposées en dôme
+  if (_tufts[v]) return _tufts[v]; const R = rng(400 + v), P = [], N = [], U = [], q = new THREE.Vector3(), t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i < 46; i++) { const y = i / 46, a = i * 2.4 + R() * .5, c = Math.sqrt(1 - y * y); q.set(Math.cos(a) * c, y * .95, Math.sin(a) * c); t1.crossVectors(up, q).normalize(); t2.crossVectors(q, t1).normalize().multiplyScalar(.6).addScaledVector(q, .55).normalize(); const w = .2 + R() * .1, l = .5 + R() * .25, p = k => [q.x * .78 + t1.x * k[0] * w + t2.x * k[1] * l, q.y * .78 + t2.y * k[1] * l + .08, q.z * .78 + t1.z * k[0] * w + t2.z * k[1] * l], Q = [[0, -.4], [1, .1], [0, .7], [-1, .1]].map(p), n = [q.x * .6 + (R() - .5) * .5, q.y * .8 + .35, q.z * .6 + (R() - .5) * .5]; for (const k of [0, 1, 2, 0, 2, 3]) { P.push(...Q[k]); N.push(...n); U.push(0, 0); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.normalizeNormals(); return _tufts[v] = g;
+}
+function pad(g, S, kind) { // socle au contour irrégulier, bordé de dalles et de buissons
+  const m = kind || 'dirt', key = S + m, R = rng(S * 97 + m.length * 13), H = S * .49;
+  if (!_padGeo[key]) { const R = rng(S * 53 + m.length);
+    const s = new THREE.Shape(), n = Math.max(3, S * 2), pts = []; for (let f = 0; f < 4; f++) for (let i = 0; i < n; i++) { const u = -1 + 2 * i / n, k = H * (i ? .93 + R() * .1 : .9), v = u * H * .97; pts.push([[v, -k], [k, v], [-v, k], [-k, -v]][f]); }
+    pts.forEach((p, i) => s[i ? 'lineTo' : 'moveTo'](p[0], p[1])); const q = new THREE.ExtrudeGeometry(s, { depth: .05, bevelEnabled: false }); q.rotateX(-Math.PI / 2); const uv = q.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 2.2, uv.getY(i) / 2.2); _padGeo[key] = q;
+  }
+  const o = pr(new THREE.Mesh(_padGeo[key], mat(m))); o.castShadow = false; g.add(o); if (S < 2) return o;
+  for (let f = 0; f < 4; f++) for (let u = -H + .25; u < H - .2;) { const w = .3 + R() * .38, k = H - .02 + (R() - .5) * .16, c = u + w / 2; u += w + .04; if (R() < .22) continue; const p = f < 2 ? [c, f ? k : -k] : [f > 2 ? k : -k, c]; bx(g, f < 2 ? w : .26 + R() * .1, .07 + R() * .05, f < 2 ? .26 + R() * .1 : w, mat('rock', [0xe6ddd0, 0xcfc9c4, 0xf2e6d2][R() * 3 | 0]), p[0], 0, p[1], (R() - .5) * .25); }
+  const spots = [[-1, -1], [1, -1], [-1, 1], [1, 1], [-1, .15], [1, -.2], [.1, -1]]; for (const [x, z] of spots) { if (R() < .2) continue; const n = 2 + (R() * 2 | 0); for (let i = 0; i < n; i++) { const r = .2 + R() * .13, b = pr(new THREE.Mesh(tuftGeo(R() * 3 | 0), leafMat([0x587f33, 0x47702e, 0x6f9440][R() * 3 | 0]))); b.position.set(x * H + (R() - .5) * .6, .02, z * H + (R() - .5) * .6); b.scale.setScalar(r); b.rotation.y = R() * 6; g.add(b); } }
+  return o;
 }
 function rockPile(p, n, rad, x, z, seed, m, h) {
   const R = rng(seed);

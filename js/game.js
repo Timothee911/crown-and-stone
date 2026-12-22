@@ -11,9 +11,9 @@ const G = {
 function newState() {
   return {
     v: 1, res: { stone: 0, wood: 0, wheat: 0, gold: 0 }, nextId: 2,
-    blds: [{ id: 1, type: 'townhall', i: 13, j: 13, level: 1, up: null, stored: 0, q: [] }],
+    blds: [{ id: 1, type: 'townhall', i: HALF - 2, j: HALF - 2, level: 1, up: null, stored: 0, q: [] }],
     walls: { level: 1, up: null }, gate: { level: 1, up: null },
-    units: { knight: 0, cavalry: 0, archer: 0, ballista: 0 }, saved: Date.now(), best: 1, stance: 'free', patrol: null, bless: null, gateOpen: false
+    units: { knight: 0, cavalry: 0, archer: 0, ballista: 0 }, saved: Date.now(), best: 1, stance: 'free', patrol: null, bless: null, gateOpen: false, resets: 0, grid: GRID
   };
 }
 
@@ -62,9 +62,10 @@ function housing() {
 const lvlSum = t => G.S.blds.reduce((a, b) => a + (b.type === t ? b.level : 0), 0);
 const decorN = () => G.S.blds.filter(b => B[b.type].decor && b.level >= 1).length;
 const forgeMult = () => 1 + .04 * lvlSum('forge');
-const trainTime = U => Math.max(3, Math.round(U.time * (1 - Math.min(.5, .03 * lvlSum('infirmary')))));
+const trainTime = U => Math.max(2, Math.round(U.time * (1 - Math.min(.5, .03 * lvlSum('infirmary'))) / rankMul()));
+const patrolTime = k => Math.round(PATROLS[k][0] / rankMul());
 const blessOn = () => !!(G.S.bless && G.S.bless.end > Date.now());
-function prodMult(res) { return (1 + .02 * (G.S.walls.level - 1) + .02 * decorN() + (res === 'wheat' ? .02 * lvlSum('well') : 0)) * (blessOn() ? 1.5 : 1); }
+function prodMult(res) { return (1 + .02 * (G.S.walls.level - 1) + .02 * decorN() + (res === 'wheat' ? .02 * lvlSum('well') : 0)) * (blessOn() ? 1.5 : 1) * rankMul(); }
 function rateOf(b, L) { const d = B[b.type]; return prodRate(d, L || Math.max(1, b.level)) * prodMult(d.prod.res); }
 function unitLevel(u) { return G.S.blds.reduce((a, b) => b.type === UNITS[u].bld ? Math.max(a, b.level) : a, 1); }
 function armyPower() { let p = 0; for (const u in G.S.units) p += G.S.units[u] * unitPower(UNITS[u], unitLevel(u)); return p; }
@@ -75,7 +76,7 @@ function cityPower() {
 function readyStores() { return G.S.blds.filter(b => { const d = B[b.type]; return d.prod && b.level >= 1 && !b.up && b.stored >= readyAt(b); }); }
 const readyAt = b => Math.max(8, prodRate(B[b.type], b.level) * 20);
 function collectAll() {
-  let n = 0, full = false; for (const b of readyStores()) { const r = collect(b.id, true); if (r > 0) n++; else full = true; }
+  let n = 0, full = false; for (const b of readyStores()) { const r = collect(b.id, true, n * 130); if (r > 0) n++; else full = true; }
   if (!n) UI.toast(full ? 'Stock plein : améliore ton stockage.' : 'Rien à récolter pour l\'instant.'); UI.refresh(); save();
 }
 /* marché */
@@ -100,7 +101,7 @@ function patrolLoot(k) {
 function startPatrol(k) {
   const n = Object.values(G.S.units).reduce((a, b) => a + b, 0); if (!n) { UI.toast('Entraîne d\'abord des troupes.'); return; }
   if (G.S.patrol) { UI.toast(G.S.patrol.back ? 'Récupère d\'abord le butin à la porte.' : 'Une patrouille est déjà partie.'); return; }
-  const s = PATROLS[k][0], now = Date.now(); if (G.troopDirty) syncTroops(); LIFE.order = {}; patrolOut();
+  const s = patrolTime(k), now = Date.now(); patrolOut();
   G.S.patrol = { start: now, end: now + s * 1000, total: s, loot: patrolLoot(k), back: false }; UI.toast('La patrouille se met en marche.', 'good'); save(); UI.refresh();
 }
 function patrolReturn() {
@@ -115,10 +116,17 @@ function claimLoot() {
 
 /* ---------------- grille ---------------- */
 function rebuildOcc() {
-  G.occ.fill(0);
-  for (let j = 18; j < GRID; j++) for (let i = 14; i <= 16; i++) G.occ[j * GRID + i] = -1;
+  G.occ.fill(0); for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) if (Math.abs(i - HALF) + Math.abs(j - HALF) > CUT) G.occ[j * GRID + i] = CUT_ID; // pans coupés
+  for (let j = HALF + 3; j < GRID; j++) for (let i = HALF - 1; i <= HALF + 1; i++) G.occ[j * GRID + i] = -1;
   for (const b of G.S.blds) { const s = B[b.type].size; for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) G.occ[(b.j + y) * GRID + b.i + x] = b.id; }
   if (LIFE.folk) navChanged();
+}
+// anciennes parties : les bâtiments restés dans un angle coupé (ou superposés) sont déplacés au plus près
+const CUT = 2 * HALF - 7, CUT_ID = 1e9;
+function settle() {
+  const all = G.S.blds, ok = all.filter(b => b.type === 'townhall'); let moved = 0;
+  for (const b of all) if (b.type !== 'townhall') { G.S.blds = ok; rebuildOcc(); const d = B[b.type]; if (!canPlace(d, b.i, b.j)) { const [i, j] = findFree(d, clamp(b.i, 0, GRID - d.size), clamp(b.j, 0, GRID - d.size)); if (canPlace(d, i, j)) { b.i = i; b.j = j; moved++; } } ok.push(b); }
+  G.S.blds = ok; rebuildOcc(); return moved;
 }
 function canPlace(d, i, j, ignoreId) {
   if (i < 0 || j < 0 || i + d.size > GRID || j + d.size > GRID) return false;
@@ -219,7 +227,6 @@ function completeUp(ent) {
     const b = o; rebuildVisual(b); rebuildOcc(); collectEmitters();
     const h = G.hold[b.id], s = B[b.type].size; h.userData.pop = 1; G.fx.puff(h.position.x, .6, h.position.z, 7); G.fx.spark(h.position.x, 1.4, h.position.z, 14 + s * 6, 0xffd75e, s * .32); G.fx.ring(h.position.x, h.position.z, 0xffe08a, s * .8);
     if (G.sel && G.sel.kind === 'bld' && G.sel.id === b.id) markSel(G.sel);
-    if (B[b.type].trains || b.type === 'infirmary') G.troopDirty = true;
     if (b.type === 'townhall') onHdvUp(b.level);
     UI.toast(B[b.type].name + ' : niveau ' + b.level + ' terminé !', 'good');
   } else {
@@ -257,12 +264,12 @@ function cancelTrain(bid, i) { // annule et rembourse
 }
 function tickQueues(now) {
   for (const b of G.S.blds) {
-    let done = 0, name = '';
+    let done = 0, u0 = '';
     while (b.q && b.q.length && b.q[0].end && now >= b.q[0].end) {
-      const q = b.q.shift(); G.S.units[q.u]++; G.troopDirty = true; G.freshTroop = true; done++; name = UNITS[q.u].name;
+      const q = b.q.shift(); G.S.units[q.u]++; b.ready = (b.ready || 0) + 1; done++; u0 = q.u;
       if (b.q.length) b.q[0].end = q.end + (b.q[0].s || UNITS[b.q[0].u].time) * 1000;
     }
-    if (done) { const d = doorOf(b); if (d) G.fx.spark(d.x, .8, d.z, 10, 0x9fd0ff, .4); UI.toast(done > 1 ? done + ' ' + name.toLowerCase() + 's entraînés.' : name + ' entraîné' + (name === 'Baliste' ? 'e.' : '.'), 'good'); UI.refresh(); }
+    if (done) { const d = doorOf(b); if (d) G.fx.spark(d.x, .8, d.z, 10, 0x9fd0ff, .4); if (!b.q.length) UI.toast(({ knight: 'Chevaliers prêts.', cavalry: 'Cavaliers prêts.', archer: 'Archers prêts.', ballista: 'Balistes prêtes.' })[UNITS[u0].id], 'good'); UI.refresh(); }
   }
 }
 
@@ -283,41 +290,87 @@ function tick(dt) { // dt : secondes de jeu écoulées (peut être long après u
   if (G.S.patrol && !G.S.patrol.back && now >= G.S.patrol.end) patrolReturn();
 }
 function produce(b, d, L, s) { if (L < 1 || s <= 0) return; const cap = prodCap(d, L); if (b.stored < cap) b.stored = Math.min(cap, b.stored + prodRate(d, L) * prodMult(d.prod.res) * s); }
-function collect(id, quiet) {
+const HARVEST = { stone: 0xaebbd6, wood: 0xd9954e, wheat: 0xf7d154, gold: 0xffd75e };
+function collect(id, quiet, late) {
   const b = G.S.blds.find(x => x.id === id); if (!b) return 0;
   const d = B[b.type]; if (!d.prod) return 0;
-  const r = d.prod.res; const room = capacity(r) - G.S.res[r];
-  const n = Math.floor(Math.min(b.stored, Math.max(0, room)));
+  const r = d.prod.res, room = capacity(r) - G.S.res[r], n = Math.floor(Math.min(b.stored, Math.max(0, room)));
   if (n <= 0) { if (!quiet) UI.toast(room < 1 ? 'Stock plein : améliore ton stockage.' : 'Rien à récolter.'); return 0; }
-  b.stored -= n; G.S.res[r] += n; UI.floatText('+' + fmtNum(n), r, id); const h = G.hold[id]; h.userData.pulse = 1; UI.flyRes(r, W.toScreen(h.position.x, 2.2, h.position.z), 6); G.fx.spark(h.position.x, 1.6, h.position.z, 8, { stone: 0xc9d3e0, wood: 0xc98d4e, wheat: 0xf2d36b, gold: 0xffd75e }[r], .6);
+  b.stored -= n; G.S.res[r] += n; UI.popBubble(id); UI.holdRes(r, (late || 0) + 620);
+  setTimeout(() => { // éclat sur le bâtiment, puis les ressources filent vers le compteur
+    const h = G.hold[id]; if (!h) return; h.userData.pulse = 1; UI.floatText('+' + fmtNum(n), r, id); UI.flyRes(r, W.toScreen(h.position.x, 2, h.position.z), Math.min(9, 4 + Math.round(Math.log2(n + 1) / 2))); G.fx.spark(h.position.x, .9, h.position.z, 14, HARVEST[r], d.size * .3); G.fx.ring(h.position.x, h.position.z, HARVEST[r], d.size * .55);
+  }, late || 0);
   if (!quiet) { UI.refresh(); save(); } return n;
+}
+// un seul toucher récolte tous les bâtiments de la même ressource, l'un après l'autre
+function collectType(id) {
+  const b = G.S.blds.find(x => x.id === id), r = B[b.type].prod.res, l = readyStores().filter(x => B[x.type].prod.res === r && x.id !== id); let n = collect(id, true) ? 1 : 0, k = 1;
+  if (!n) { UI.toast('Stock plein : améliore ton stockage.'); return 0; } for (const x of l) if (collect(x.id, true, k * 130)) { n++; k++; } UI.refresh(); save(); return n;
 }
 
 /* ---------------- sauvegarde ---------------- */
+/* Compte Vortex Games : la partie en ligne arrive après le démarrage du jeu.
+   On n'écrit rien tant qu'elle n'est pas arrivée, et jamais par-dessus une partie écrite par quelqu'un d'autre. */
+const ACC = { uid: null, raw: null, frozen: false, synced: false, checked: false };
+const accUid = () => { try { const s = window.TimAccount && window.TimAccount.session(); return s && s.uid || null; } catch (e) { return null; } };
+const bakKey = u => 'rempart-secours-' + (u || 'local');
+const progress = S => (S.blds.find(b => b.type === 'townhall').level | 0) * 1000 + S.blds.reduce((a, b) => a + (b.level | 0), 0) + (S.walls && S.walls.level | 0) + (S.gate && S.gate.level | 0);
+function readBak() { try { const S = JSON.parse(localStorage.getItem(bakKey(ACC.uid)) || 'null'); return S && S.blds && S.blds.some(b => b.type === 'townhall') ? S : null; } catch (e) { return null; } }
+// a est-elle plus avancée que b ? « era » augmente quand le joueur recommence exprès : on ne ressuscite pas une partie effacée
+const ahead = (a, b) => { const e = (a.era | 0) - (b.era | 0); if (e) return e > 0; const p = progress(a) - progress(b); return p ? p > 0 : (a.saved || 0) > (b.saved || 0); };
+function accReload() { // la vraie partie est dans le stockage : on la recharge au lieu de l'écraser
+  if (ACC.frozen) return; ACC.frozen = true; let last = 0; try { last = +sessionStorage.getItem('rempart-reload') || 0; } catch (e) { }
+  setTimeout(() => { try { sessionStorage.setItem('rempart-reload', String(Date.now())); } catch (e) { } location.reload(); }, Math.max(0, Math.min(15000, last + 15000 - Date.now())));
+}
+function canSave() {
+  if (_resetting || ACC.frozen) return false; const u = accUid(); if (u !== ACC.uid) { accReload(); return false; } // connexion ou déconnexion en cours de partie
+  if (!u) return true;
+  if (!ACC.synced) { const e = document.querySelector('#tim-acc .d'); ACC.synced = !!e && /\b(ok|err|nodb|big)\b/.test(e.className); if (!ACC.synced) return false; }
+  if (localStorage.getItem(SAVE_KEY) !== ACC.raw) { accReload(); return false; }
+  if (!ACC.checked) { // la copie de cet appareil est plus avancée : on la reprend sans rien demander
+    ACC.checked = true; const k = readBak(); if (k && ahead(k, G.S)) { ACC.frozen = true; localStorage.setItem(SAVE_KEY, localStorage.getItem(bakKey(u))); location.reload(); return false; }
+  }
+  return true;
+}
+/* connecté : écran d'attente jusqu'à l'arrivée de la partie, et aucune question posée */
+function accStart() {
+  if (!accUid()) { if (window.TimAccount) setInterval(() => { if (accUid()) canSave(); }, 500); return; }
+  const v = document.createElement('div'); v.id = 'accWait'; document.body.appendChild(v); const t0 = Date.now();
+  const cloud = () => { const b = document.querySelector('[data-c="cloud"]'); if (b) b.click(); }; new MutationObserver(cloud).observe(document.body, { childList: true }); cloud();
+  const t = setInterval(() => { const ok = canSave(); if (ok || !ACC.frozen && Date.now() - t0 > 12000) { v.remove(); clearInterval(t); } }, 100);
+}
 function save() {
-  if (_resetting) return;
-  G.S.saved = Date.now();
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(G.S)); } catch (e) { }
+  if (!canSave()) return;
+  G.S.saved = Date.now(); const raw = JSON.stringify(G.S);
+  try { localStorage.setItem(SAVE_KEY, raw); ACC.raw = raw; } catch (e) { }
+  if (!ACC.uid) return; // la copie de secours est liée au compte
+  try { const p = progress(G.S) + (G.S.era | 0) * 1e6; if (ACC.best === undefined) { const k = readBak(); ACC.best = k ? progress(k) + (k.era | 0) * 1e6 : 0; } if (p >= ACC.best) { localStorage.setItem(bakKey(ACC.uid), raw); ACC.best = p; } } catch (e) { }
 }
 function loadSave(data) {
+  ACC.uid = accUid(); try { ACC.raw = localStorage.getItem(SAVE_KEY); const n = sessionStorage.getItem(RESET_KEY); if (n) { sessionStorage.removeItem(RESET_KEY); if (!ACC.uid) ACC.raw = n; } } catch (e) { }
   try {
-    const raw = data && data.v ? data : JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+    const raw = data && data.v ? data : JSON.parse(ACC.raw || 'null');
     if (raw && raw.v === 1 && raw.blds && raw.blds.some(b => b.type === 'townhall')) return cleanSave(raw);
   } catch (e) { }
   return null;
 }
 function cleanSave(S) { // répare les anciennes parties : champs absents, bâtiments retirés, valeurs invalides
+  // l'enceinte s'est agrandie : on écarte les bâtiments en gardant leur disposition
+  if ((S.grid || 31) !== GRID) { const h = ((S.grid || 31) - 1) / 2, f = (HALF - 1.5) / (h - 1.5); for (const b of S.blds) if (B[b.type]) { const s = (B[b.type].size - 1) / 2; b.i = clamp(Math.round((b.i + s - h) * f + HALF - s), 0, GRID - 2 * s - 1); b.j = clamp(Math.round((b.j + s - h) * f + HALF - s), 0, GRID - 2 * s - 1); } S.grid = GRID; }
   const N = newState(); for (const k in N) if (S[k] === undefined) S[k] = N[k];
   S.blds = S.blds.filter(b => B[b.type]); let id = 1;
   for (const b of S.blds) { b.stored = +b.stored || 0; b.q = (b.q || []).filter(q => UNITS[q.u]); b.up = b.up || null; b.level = Math.min(b.level, B[b.type].maxLevel); id = Math.max(id, b.id); if (b.q.length && !b.q[0].end) b.q[0].end = Date.now() + UNITS[b.q[0].u].time * 1000; }
+  delete S.speed; S.resets = clamp(S.resets | 0, 0, MAX_RANK);
   S.nextId = Math.max(S.nextId || 0, id + 1);
   for (const r of RES) S.res[r] = Math.max(0, +S.res[r] || 0); for (const u in UNITS) S.units[u] = Math.max(0, S.units[u] | 0);
   return S;
 }
 let _resetting = false;
-function resetGame() {
-  _resetting = true;
-  try { localStorage.removeItem(SAVE_KEY); } catch (e) { }
+const RESET_KEY = 'rempart-nouvelle'; // invité : le rang passe à la partie suivante, rien d'autre n'est gardé
+function resetGame() { // recommencer : tout repart de zéro, avec un rang de plus
+  if (!canReset() || !canSave()) return;
+  const N = newState(); N.resets = rankOf() + 1; N.era = (G.S.era | 0) + 1; N.saved = Date.now(); const raw = JSON.stringify(N); _resetting = true;
+  try { if (window.TimAccount && !ACC.uid) sessionStorage.setItem(RESET_KEY, raw); else { localStorage.setItem(SAVE_KEY, raw); if (ACC.uid) localStorage.setItem(bakKey(ACC.uid), raw); } } catch (e) { }
   location.reload();
 }
 
@@ -328,7 +381,7 @@ function ensureGrid() {
   const P = [];
   for (let k = 0; k <= GRID; k++) {
     const v = k - HALF - .5;
-    P.push(-HALF - .5, .05, v, HALF + .5, .05, v, v, .05, -HALF - .5, v, .05, HALF + .5);
+    const e = Math.min(HALF + .5, CUT + 1 - Math.abs(v)); P.push(-e, .05, v, e, .05, v, v, .05, -e, v, .05, e);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   gridLines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .22 }));
@@ -390,8 +443,7 @@ function markSel(ref) {
 }
 function select(ref) {
   if (G.sel && G.sel.kind === ref.kind && G.sel.id === ref.id && G.sel.u === ref.u && !$('#sheet').hidden) return;
-  G.sel = ref; markSel(ref); if (ref.kind === 'bld' && G.hold[ref.id]) G.hold[ref.id].userData.pulse = 1;
-  if (ref.kind === 'unit') for (const t of G.troops) if (t.type === ref.u && t.obj.userData.act) t.obj.userData.act();
+  G.sel = ref; markSel(ref); { const e = getEnt(ref); if (e && e.obj.ready) e.obj.ready = 0; } if (ref.kind === 'bld' && G.hold[ref.id]) G.hold[ref.id].userData.pulse = 1;
   UI.openSheet(ref);
 }
 function deselect() { G.sel = null; clearMark(); UI.closeSheet(); }
@@ -442,7 +494,7 @@ function bounceUpdate(dt) {
   if (w) { // les murs montent du sol, en soulevant la poussière
     const t0 = w.t; w.t += dt / 1.5; const k = Math.min(1, w.t), e = 1 - Math.exp(-5 * k) * Math.cos(k * 9) * (1 - k); const s = .35 + .65 * e;
     if (w.all) W.wallGroup.scale.y = s; W.gateGroup.scale.y = s;
-    if (Math.floor(t0 * 10) !== Math.floor(w.t * 10) && k < .7) { if (w.all) for (let q = 0; q < 3; q++) { const [x, z] = sideXZ((Math.random() * 4) | 0, (Math.random() - .5) * 30, 0); G.fx.puff(x, .4, z, 2); G.fx.spark(x, W.wallH, z, 5, 0xffd75e, .8); } else { G.fx.puff(0, .5, WC + 1.5, 3); G.fx.spark(0, 3, WC + 1, 8, 0xffd75e, 2); } }
+    if (Math.floor(t0 * 10) !== Math.floor(w.t * 10) && k < .7) { if (w.all) for (let q = 0; q < 3; q++) { const [x, z] = sideXZ((Math.random() * 8) | 0, (Math.random() - .5) * 12, 0); G.fx.puff(x, .4, z, 2); G.fx.spark(x, W.wallH, z, 5, 0xffd75e, .8); } else { G.fx.puff(0, .5, WC + 1.5, 3); G.fx.spark(0, 3, WC + 1, 8, 0xffd75e, 2); } }
     if (k >= 1) { W.wallGroup.scale.y = W.gateGroup.scale.y = 1; W.wallPop = null; }
   }
 }

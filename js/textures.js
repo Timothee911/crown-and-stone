@@ -110,11 +110,11 @@ const TEXDEF = {
     TEXDEF.wood(ctx, w, h); ctx.fillStyle = 'rgba(25,12,4,.28)'; ctx.fillRect(0, 0, w, h);
   },
   roofRed(ctx, w, h) {
-    const R = rng(51); ctx.fillStyle = '#24343c'; ctx.fillRect(0, 0, w, h);
+    const R = rng(51); ctx.fillStyle = '#3a4230'; ctx.fillRect(0, 0, w, h);
     const rows = 8, rh = h / rows, cw = 22;
     for (let r = 0; r < rows; r++) {
       for (let x = -(r % 2 ? cw / 2 : 0); x < w; x += cw) {
-        ctx.fillStyle = hsl(192 + R() * 10, 20 + R() * 8, 44 + R() * 9);
+        ctx.fillStyle = hsl(74 + R() * 14, 17 + R() * 8, 46 + R() * 10);
         ctx.beginPath(); ctx.moveTo(x + 1, r * rh); ctx.lineTo(x + cw - 1, r * rh);
         ctx.lineTo(x + cw - 1, r * rh + rh * .7); ctx.quadraticCurveTo(x + cw / 2, r * rh + rh * 1.25, x + 1, r * rh + rh * .7); ctx.fill();
       }
@@ -126,7 +126,7 @@ const TEXDEF = {
     const rows = 10, rh = h / rows, cw = 26;
     for (let r = 0; r < rows; r++) {
       for (let x = -(r % 2 ? cw / 2 : 0); x < w; x += cw) {
-        ctx.fillStyle = hsl(212, 30 + R() * 8, 42 + R() * 8);
+        ctx.fillStyle = hsl(208, 13 + R() * 7, 40 + R() * 9);
         ctx.fillRect(x + 1, r * rh + 1, cw - 2, rh - 1);
         ctx.fillStyle = 'rgba(255,255,255,.14)'; ctx.fillRect(x + 1, r * rh + 1, cw - 2, 3);
       }
@@ -142,9 +142,9 @@ const TEXDEF = {
     for (let y = 0; y < h; y += 42) { ctx.fillStyle = 'rgba(40,25,5,.22)'; ctx.fillRect(0, y, w, 2); }
   },
   grass(ctx, w, h) { // prairie peinte, assortie au décor
-    const R = rng(81); ctx.fillStyle = '#8a9e40'; ctx.fillRect(0, 0, w, h); ctx.lineCap = 'round';
-    for (let i = 0; i < 60; i++) { ctx.fillStyle = R() < .5 ? 'rgba(188,190,88,.16)' : 'rgba(74,108,40,.14)'; ctx.beginPath(); ctx.ellipse(R() * w, R() * h, 14 + R() * 34, 8 + R() * 16, R() * 3, 0, 7); ctx.fill(); }
-    for (let i = 0; i < 900; i++) { const x = R() * w, y = R() * h; ctx.strokeStyle = R() < .5 ? 'rgba(190,194,96,.35)' : 'rgba(68,100,36,.3)'; ctx.lineWidth = 1.4 + R(); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (R() - .5) * 5, y - 4 - R() * 5); ctx.stroke(); }
+    const R = rng(81); ctx.fillStyle = '#71853a'; ctx.fillRect(0, 0, w, h); ctx.lineCap = 'round';
+    for (let i = 0; i < 60; i++) { ctx.fillStyle = R() < .5 ? 'rgba(150,164,76,.16)' : 'rgba(74,108,40,.14)'; ctx.beginPath(); ctx.ellipse(R() * w, R() * h, 14 + R() * 34, 8 + R() * 16, R() * 3, 0, 7); ctx.fill(); }
+    for (let i = 0; i < 900; i++) { const x = R() * w, y = R() * h; ctx.strokeStyle = R() < .5 ? 'rgba(156,172,84,.3)' : 'rgba(68,100,36,.3)'; ctx.lineWidth = 1.4 + R(); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (R() - .5) * 5, y - 4 - R() * 5); ctx.stroke(); }
   },
   lawn(ctx, w, h) { TEXDEF.grass(ctx, w, h); },
   dirt(ctx, w, h) { // terre battue claire
@@ -253,7 +253,7 @@ function mat(name, tint) {
     m = new THREE.MeshStandardMaterial({
       map: T(name), bumpMap: o.bump ? T(name) : null, bumpScale: o.bump || 0, roughness: o.rough ?? .9, metalness: 0
     });
-    if (tint !== undefined) m.color.copy(lin(tint));
+    if (tint !== undefined) m.color.copy(lin(tint)); else if (name === 'stone' || name === 'plaster') m.color.copy(lin(0xdcd6d0));
   } else {
     const o = Object.assign({}, FLAT[name]);
     if (tint !== undefined) o.color = tint;

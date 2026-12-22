@@ -16,8 +16,8 @@ const VP = {
   },
   pt(cx, cy) { return VP.rot ? { x: cy, y: VP.sw - cx } : { x: cx, y: cy }; }
 };
-const GRID = 31;            // cases 0..30, la case 15 est au centre du monde
-const HALF = 15;
+const GRID = 39;            // cases 0..38, la case 19 est au centre du monde
+const HALF = 19;
 const MAX_HDV = 12;
 const RES = ['stone', 'wood', 'wheat', 'gold'];
 const RES_NAME = { stone: 'Pierre', wood: 'Bois', wheat: 'Blé', gold: 'Or' };
@@ -147,7 +147,7 @@ function hdvCost(L) { // passer de L à L+1
   set.forEach(r => { o[r] = Math.max(1, Math.round(mult * RES_W[r] / sum)); });
   return o;
 }
-function durFor(d, L) { return Math.round(DUR[Math.min(L, MAX_HDV)] * (d.tfac || 1)); }
+function durFor(d, L) { return Math.max(1, Math.round((Math.round(DUR[Math.min(L, MAX_HDV)] * (d.tfac || 1))) / rankMul())); }
 
 function prodRate(d, L) { return d.prod.rate * Math.pow(1.45, L - 1); }
 function prodCap(d, L) { return prodRate(d, L) * 480; }

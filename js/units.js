@@ -80,7 +80,7 @@ function buildHuman(st) {
   const neck = J.neck = group(spine, 0, .54, 0);
   cy(neck, .056, .062, .09, st.plate ? 'steel' : 'skin', 0, -.02, 0, 10);
   if (st.collar) stretch(cy(neck, .1, .14, .09, st.collar, 0, -.03, 0, 12), 1, 1, 1);
-  J.head = group(neck, 0, .06, 0);
+  J.head = group(neck, 0, .06, 0); J.head.scale.setScalar(1.24); // tête un peu grosse, comme une figurine
   for (const s of [-1, 1]) {
     const sh = group(spine, s * .235, .45, 0); const A = { sh };
     sp(sh, .07, st.plate ? 'steel' : (st.sleeve || st.tunic), 0, 0, 0);
@@ -404,7 +404,7 @@ function buildArcher(opts) {
     arrow.visible = a > .35 && rel < 0 || (a > .35 && rel >= 0 && rel < .05);
     arrow.position.set(0, 0, a > .3 ? -dd : -.13);
     if (rel >= 0 && rel < .06 && fly < 0) { fly = 0; flyer.visible = true; J.spine.updateWorldMatrix(true, false); bow.updateWorldMatrix(true, false); flyer.position.copy(unit.worldToLocal(arrow.getWorldPosition(new THREE.Vector3()))); flyer.quaternion.copy(unit.quaternion); const dirW = new THREE.Vector3(1, 0, 0).transformDirection(J.spine.matrixWorld); flyer.userData.dir = unit.worldToLocal(dirW.clone().add(unit.getWorldPosition(new THREE.Vector3()))).clone(); flyer.userData.dir.sub(unit.worldToLocal(unit.getWorldPosition(new THREE.Vector3()))); flyer.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), flyer.userData.dir.clone().normalize()); }
-    if (fly >= 0) { fly += dt; flyer.position.addScaledVector(flyer.userData.dir, dt * 5); if (fly > .9) { flyer.visible = false; fly = -1; } }
+    if (fly >= 0) { fly += dt; flyer.position.addScaledVector(flyer.userData.dir, dt * 5); if (fly > (unit.userData.fly || .9)) { flyer.visible = false; fly = -1; if (unit.userData.onHit) unit.userData.onHit(); } }
     cape.rotation.x = .08 + k * .2 + Math.sin(t * 1.3 + ph) * .03;
   };
   unit.userData.act = () => { nextAim = -1; };
@@ -492,7 +492,7 @@ function buildBallista(opts) {
 
 /* =================== OUVRIER (chantiers) =================== */
 function buildWorker(seed) {
-  const { root, J } = buildHuman({ hose: 'hose', boot: 'brown', tunic: 'peasant', sleeve: 'peasant', jerkin: 'brown', collar: null });
+  const { root, J } = buildHuman({ hose: 'hose', boot: 'brown', tunic: 'gambesonBlue', sleeve: 'gambesonBlue', jerkin: 'leather', collar: null });
   const unit = new THREE.Group(); unit.add(root); root.scale.setScalar(.68);
   faceHead(J.head, 'skin');
   // chapeau de paille
@@ -502,8 +502,8 @@ function buildWorker(seed) {
   bx(J.hips, .3, .4, .02, 'cloth', 0, .1, .15);
   // marteau (tête vers -y)
   const hm = new THREE.Group(); J.spine.add(hm);
-  cy(hm, .02, .02, .5, 'wood', 0, -.2, 0, 6);
-  bx(hm, .09, .09, .2, 'iron', 0, -.46, 0);
+  cy(hm, .045, .045, .42, 'wood', 0, -.15, 0, 6);
+  bx(hm, .15, .15, .28, 'iron', 0, -.4, 0);
   // planche tenue de l'autre main
   const board = bx(J.spine, .06, .02, .4, 'wood', 0, 0, 0);
   const ph = (seed || 0) * 2.7 + Math.random() * 3; let hitT = 0, last = 0;
@@ -548,7 +548,7 @@ function buildFolk(opts) {
   cy(J.head, .17, .17, .018, V.hat, 0, .2, 0, 14); stretch(sp(J.head, .105, V.hat, 0, .21, 0), 1, .7, 1); cy(J.head, .108, .108, .022, builder ? 'red' : 'white', 0, .235, 0, 14);
   if (builder) bx(J.hips, .3, .4, .02, 'cloth', 0, .1, .15);
   const hm = group(J.spine, 0, 0, 0); hm.visible = builder;
-  if (builder) { cy(hm, .024, .024, .5, 'wood', 0, -.2, 0, 6); bx(hm, .12, .12, .24, 'iron', 0, -.48, 0); }
+  if (builder) { cy(hm, .045, .045, .42, 'wood', 0, -.15, 0, 6); bx(hm, .15, .15, .28, 'iron', 0, -.4, 0); }
   // marchandises portées sur l'épaule ou dans les bras
   const load = {}; const L = (k, f) => { const g = group(J.spine, 0, .36, .3); f(g); g.visible = false; load[k] = g; };
   if (!builder) {

@@ -3,10 +3,9 @@
    VIE DU DOMAINE : trajets, troupes, habitants, ouvriers,
    sentinelles sur les remparts et patrouilles hors des murs
    ============================================================ */
-const LIFE = { folk: [], builders: [], guards: [], order: {}, folkT: 0 };
+const LIFE = { folk: [], builders: [], guards: [], folkT: 0 };
 const U_SIZE = { knight: 1.9, archer: 1.9, cavalry: 1.6, ballista: 1.45, folk: 1.75 };
 const U_SPEED = { knight: 1.2, archer: 1.2, cavalry: 2.1, ballista: .75, folk: 1.15 };
-const U_SHOW = { knight: 6, cavalry: 4, archer: 6, ballista: 2 };
 const U_RAD = { knight: .42, archer: .42, cavalry: .75, ballista: .85, folk: .36 };
 
 /* ---------------- grille de déplacement ---------------- */
@@ -57,7 +56,7 @@ function findPath(x, z, tx, tz) {
 /* ---------------- acteurs ---------------- */
 function mkActor(type, opts, x, z) {
   const obj = makeUnit(type, opts); obj.scale.multiplyScalar(U_SIZE[type]); obj.position.set(x, groundY(x, z), z); obj.rotation.y = Math.random() * 6.28; W.scene.add(obj);
-  const a_ = { obj }; a_.big = null; shadowLOD(a_, W.view.dist < 34);
+  const a_ = { obj }; a_.big = null; shadowLOD(a_, W.view.dist < 46);
   return { type, obj, path: [], moving: false, wait: Math.random() * 3, delay: 0, spd: U_SPEED[type], r: U_RAD[type] };
 }
 LIFE.all = () => [...G.troops, ...LIFE.folk, ...LIFE.builders, ...LIFE.guards];
@@ -65,7 +64,7 @@ LIFE.all = () => [...G.troops, ...LIFE.folk, ...LIFE.builders, ...LIFE.guards];
 function shadowLOD(a, near) {
   let big = null, bn = 0; a.obj.traverse(o => { if (o.isMesh && o.material.visible !== false) { o.castShadow = near; const n = o.geometry.attributes.position.count; if (n > bn) { bn = n; big = o; } } }); if (big) big.castShadow = true;
 }
-const groundY = (x, z) => Math.max(Math.abs(x), Math.abs(z)) > 18 ? hAt(x, z) : 0;
+const groundY = (x, z) => 0;
 function goTo(a, x, z, face) { const p = findPath(a.obj.position.x, a.obj.position.z, x, z); if (!p) return false; a.path = p; a.goal = { x, z }; a.face = face; a.outside = false; return true; }
 function killActor(a) { dropPicks(a.obj); W.scene.remove(a.obj); }
 function turnTo(o, a, dt, k) { let d = a - o.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); o.rotation.y += d * Math.min(1, dt * (k || 7)); return Math.abs(d); }
@@ -112,86 +111,66 @@ function doorOf(b) {
 }
 const pick1 = a => a[(Math.random() * a.length) | 0];
 
-/* ---------------- troupes ---------------- */
-function homeOf(type) {
-  const b = G.S.blds.find(x => x.type === UNITS[type].bld && x.level >= 1) || G.S.blds.find(x => x.type === 'barracks' && x.level >= 1);
-  const d = b && doorOf(b); return d || { x: 0, z: 6 };
-}
-const away = () => !!(G.S.patrol && !G.S.patrol.back);
-function syncTroops() {
-  G.troopDirty = false;
-  for (const u in UNITS) {
-    const want = Math.min(G.S.units[u] || 0, U_SHOW[u]); const have = G.troops.filter(t => t.type === u);
-    while (have.length > want) { const t = have.pop(); killActor(t); G.troops.splice(G.troops.indexOf(t), 1); }
-    while (have.length < want) {
-      const h = homeOf(u), a = mkActor(u, undefined, h.x + (Math.random() - .5) * .6, h.z + (Math.random() - .5) * .6);
-      addPick(a.obj, .9, 1.1, .9, 0, 0, 0, { kind: 'unit', u }); G.troops.push(a); have.push(a); a.wait = .3;
-      if (away() && !G.freshTroop) { a.gone = true; a.obj.visible = false; }
-    }
+/* ---------------- entraînement ----------------
+   Les soldats ne se montrent que dans leur cour, pendant qu'ils s'entraînent.
+   Une fois formés ils rejoignent la caserne : rien ne traîne en ville. */
+const PI2 = Math.PI / 2;
+function makeDrill(b, u) {
+  const h = G.hold[b.id], g = new THREE.Group(), L = []; h.add(g); const at = (x, z) => [h.position.x + x, h.position.z + z];
+  const add = (type, s, x, z, ry, o) => { const a = makeUnit(type, o); a.scale.setScalar(s); a.position.set(x, .08, z); a.rotation.y = ry; g.add(a); const q = { a, x, z, ry, next: L.length * .45, ph: L.length * 1.7 }; L.push(q); return q; };
+  let step;
+  if (u === 'knight') { // un duel au centre, deux recrues sur les mannequins
+    add('knight', 1.5, -.42, .95, PI2); add('knight', 1.5, .5, .95, -PI2); add('knight', 1.5, -.72, .28, -1.9); add('knight', 1.5, .76, .34, 1.9);
+    step = (t, dt) => L.forEach((q, i) => {
+      if (t > q.next) { q.next = t + 1.35 + (i % 2) * .2; q.a.userData.act(); q.hit = t + .5; }
+      const k = Math.sin(t * 2.3 + (i < 2 ? 0 : q.ph)), fw = i < 2 ? k * .16 * (i ? -1 : 1) + Math.sin(t * .8) * .22 : Math.max(0, k) * .1, sd = i < 2 ? Math.cos(t * 1.1) * .14 * (i ? -1 : 1) : 0;
+      q.a.position.x = q.x + Math.sin(q.ry) * fw * (i < 2 ? 1 : 1); q.a.position.z = q.z + Math.cos(q.ry) * (i < 2 ? 0 : fw) + sd; q.a.userData.update(t * 1.25, false, dt * 1.25);
+      if (q.hit && t > q.hit) { q.hit = 0; const [x, z] = at(q.a.position.x + Math.sin(q.ry) * .5, q.a.position.z + Math.cos(q.ry) * .5); G.fx.spark(x, .95, z, i < 2 ? 5 : 3, i < 2 ? 0xfff0b0 : 0xf0cf70, .12); }
+    });
+  } else if (u === 'archer') { // trois archers tirent à la suite sur leurs cibles
+    for (const z of [.15, .75, 1.32]) { const q = add('archer', 1.45, -.72, z, PI2), [x, zz] = at(1.18, z); q.a.userData.fly = .24; q.a.userData.onHit = () => G.fx.spark(x, .68, zz, 4, 0xf6d784, .1); q.next = z * .9; }
+    step = (t, dt) => L.forEach(q => { if (t > q.next) { q.next = t + 2.6; q.a.userData.act(); } q.a.userData.update(t * 1.7, false, dt * 1.7); });
+  } else if (u === 'cavalry') { // deux cavaliers tournent au galop dans le manège
+    add('cavalry', 1.15, 0, 0, 0); add('cavalry', 1.15, 0, 0, 0); let d = 0;
+    step = (t, dt) => { L.forEach((q, i) => { const w = t * 1.15 + i * Math.PI, x = Math.cos(w) * 1.0, z = .74 + Math.sin(w) * .56; q.a.position.set(x, .08 + Math.abs(Math.sin(t * 7 + i)) * .05, z); q.a.rotation.y = Math.atan2(-Math.sin(w) * 1.0, Math.cos(w) * .56); q.a.userData.update(t * 1.2, true, dt * 1.2); }); if ((d -= dt) < 0) { d = .28; const q = L[(t * 4 | 0) % 2].a.position, [x, z] = at(q.x, q.z); G.fx.spark(x, .1, z, 2, 0xd8b98a, .2); } };
+  } else { // deux charpentiers assemblent la baliste
+    const bl = makeUnit('ballista', { static: true }); bl.scale.setScalar(1.0); bl.position.set(.1, .08, .72); bl.rotation.y = -.75; g.add(bl); for (const [x, z, ry] of [[-.78, .95, 1.75], [.85, 1.12, -2.1], [.2, -.12, .1]]) { const w = buildWorker(L.length); w.scale.setScalar(1.3); w.position.set(x, .08, z); w.rotation.y = ry; g.add(w); L.push({ a: w }); w.userData.hit = () => { const [X, Z] = at(x + Math.sin(ry) * .45, z + Math.cos(ry) * .45); G.fx.spark(X, .65, Z, 4, 0xffd48a, .12); bl.userData.k = 1; }; }
+    step = (t, dt) => { for (const q of L) q.a.userData.update(t, dt); bl.userData.k = Math.max(0, (bl.userData.k || 0) - dt * 5); bl.scale.set(1, 1 - bl.userData.k * .03, 1); };
   }
-  G.freshTroop = false; if (G.S.stance === 'rally') rally();
+  return { g, u, step };
 }
-/* rangs serrés sur l'allée, entre l'hôtel de ville et la porte */
-const RANK = ['knight', 'archer', 'cavalry', 'ballista'];
-function rallySlots() {
-  const out = []; let z = 11.9;
-  for (const u of RANK) {
-    const l = G.troops.filter(t => t.type === u && !t.gone); if (!l.length) continue;
-    const per = u === 'ballista' || u === 'cavalry' ? 2 : 3, gap = u === 'ballista' ? 2.2 : u === 'cavalry' ? 1.6 : .98, w = u === 'ballista' ? 1.55 : u === 'cavalry' ? 1.3 : .95;
-    l.forEach((t, k) => { const row = k / per | 0, n = Math.min(per, l.length - row * per), c = k % per; out.push([t, (c - (n - 1) / 2) * w, z - row * gap]); });
-    z -= Math.ceil(l.length / per) * gap + .35;
+function drillUpdate(dt, t) {
+  for (const b of G.S.blds) {
+    if (!B[b.type].trains) continue; const h = G.hold[b.id]; if (!h) continue; const on = b.level >= 1 && !b.up && b.q.length ? b.q[0].u : null; let d = h.userData.drill;
+    if (d && d.u !== on) { h.remove(d.g); d = h.userData.drill = null; } if (on && !d) d = h.userData.drill = makeDrill(b, on); if (d && h.visible) d.step(t, dt);
   }
-  return out;
-}
-function rally() { for (const [t, x, z] of rallySlots()) { if (t.marching) continue; t.lock = false; if (Math.hypot(t.obj.position.x - x, t.obj.position.z - z) > .15) { goTo(t, x, z, 0); t.onArrive = a => { a.lock = true; }; } else t.face = 0; } }
-function setStance(s) {
-  if (away()) { UI.toast('Tes troupes sont en patrouille.'); return; }
-  G.S.stance = s; LIFE.order = {}; for (const t of G.troops) { t.lock = false; t.face = null; t.wait = Math.random() * 1.5; }
-  if (s === 'rally') { rally(); UI.toast('Rassemblement devant l\'hôtel de ville !', 'good'); } else UI.toast('Rompez les rangs : quartier libre.', 'good'); save();
-}
-/* le joueur envoie un type de troupe à un endroit précis */
-function sendUnits(u, x, z) {
-  if (away()) { UI.toast('Tes troupes sont en patrouille.'); return; }
-  const l = G.troops.filter(t => t.type === u && !t.gone); if (!l.length) return; if (l.some(t => t.marching)) { UI.toast('Ils sont encore en marche.'); return; }
-  if (Math.max(Math.abs(x), Math.abs(z)) > HALF + .4) { UI.toast('Choisis un endroit à l\'intérieur des remparts.'); return; }
-  G.S.stance = 'free'; LIFE.order[u] = { x, z }; const per = Math.ceil(Math.sqrt(l.length)), w = U_RAD[u] * 2.3; let ok = 0;
-  l.forEach((t, k) => { t.lock = false; const tx = x + (k % per - (per - 1) / 2) * w, tz = z + ((k / per | 0) - (per - 1) / 2) * w; const p = freeAt(tx, tz) ? [tx, tz] : [x, z]; if (goTo(t, p[0], p[1], null)) { ok++; t.wait = 25 + Math.random() * 10; } });
-  if (ok) G.fx.ring(x, z, 0x8fd0ff); else UI.toast('Impossible d\'y aller.');
-}
-function troopThink(a, dt) {
-  if (a.gone || a.outside || a.path.length || a.delay > 0) return;
-  if (G.S.stance === 'rally') return;
-  a.wait -= dt; if (a.wait > 0) return; a.face = null;
-  const h = LIFE.order[a.type] || homeOf(a.type), R = a.type === 'cavalry' ? 6 : a.type === 'ballista' ? 2.5 : 4;
-  for (let k = 0; k < 10; k++) { const x = h.x + (Math.random() - .5) * 2 * R, z = h.z + (Math.random() - .5) * 2 * R; if (freeAt(x, z) && goTo(a, x, z)) break; }
-  a.wait = (a.type === 'ballista' ? 9 : 4) + Math.random() * 7;
 }
 
-/* ---------------- patrouilles hors des murs ---------------- */
-const lane = (k) => ((k % 3) - 1) * .55;
+/* ---------------- patrouilles : l'armée ne se voit qu'en sortant et en rentrant ---------------- */
+const away = () => !!(G.S.patrol && !G.S.patrol.back), MARCH = { knight: 4, archer: 4, cavalry: 3, ballista: 1 };
+const lane = (k) => ((k % 3) - 1) * .55, wideOf = (u, k) => u === 'ballista' || u === 'cavalry' ? 0 : lane(k);
+function homeOf(type) { const b = G.S.blds.find(x => x.type === UNITS[type].bld && x.level >= 1) || G.S.blds.find(x => x.type === 'barracks' && x.level >= 1) || townhall(); return doorOf(b) || { x: 0, z: 6 }; }
+const column = () => ['cavalry', 'knight', 'archer', 'ballista'].flatMap(u => Array(Math.min(G.S.units[u] || 0, MARCH[u])).fill(u));
 function patrolOut() {
-  const S = rallySlots(); S.forEach(([t], k) => {
-    const wide = t.type === 'ballista' || t.type === 'cavalry' ? 0 : lane(k); t.lock = false; const inner = t.obj.position.z > WC - 1.5 ? [] : findPath(t.obj.position.x, t.obj.position.z, wide, 13.6) || [];
-    t.path = [...inner, { x: wide, z: WC + 3 }, ...PATROL_WAY.map(p => ({ x: p[0] + wide, z: p[1] }))]; t.outside = false; t.delay = k * .45; t.face = null; t.marching = true;
-    t.onArrive = a => { a.gone = true; a.marching = false; a.obj.visible = false; };
+  for (const t of G.troops) killActor(t); G.troops = [];
+  column().forEach((u, k) => {
+    const h = homeOf(u), t = mkActor(u, undefined, h.x, h.z), w = wideOf(u, k); t.path = [...(findPath(h.x, h.z, w, HALF - 1.4) || []), { x: w, z: WC + 3 }, ...PATROL_WAY.map(p => ({ x: p[0] + w, z: p[1] }))];
+    t.delay = k * .5; t.marching = true; t.onArrive = a => { a.dead = true; }; G.troops.push(t);
   });
 }
 function patrolIn() {
-  const e = PATROL_WAY[PATROL_WAY.length - 1]; let k = 0;
-  for (const t of G.troops) {
-    if (!t.gone && !t.marching) continue; const x = t.type === 'ballista' || t.type === 'cavalry' ? 0 : lane(k);
-    if (t.gone) { t.obj.position.set(e[0] + x, groundY(e[0], e[1]), e[1]); t.path = [...PATROL_WAY].reverse().slice(1).map(p => ({ x: p[0] + x, z: p[1] })); t.delay = k * .6; }
-    else { const pz = t.obj.position.z; t.path = pz > WC ? PATROL_WAY.filter(p => p[1] < pz).reverse().map(p => ({ x: p[0] + x, z: p[1] })) : []; if (pz < WC - 1) { t.outside = false; t.marching = false; t.path = []; t.onArrive = null; k++; continue; } }
-    t.path.push({ x, z: WC + 3 }, { x, z: 13 }); t.gone = false; t.marching = true; t.outside = true; t.obj.visible = true;
-    t.onArrive = a => { a.outside = false; a.marching = false; a.wait = .5; if (G.S.stance === 'rally') rally(); }; k++;
-  }
+  const e = PATROL_WAY[PATROL_WAY.length - 1]; for (const t of G.troops) killActor(t); G.troops = [];
+  column().forEach((u, k) => {
+    const x = wideOf(u, k), t = mkActor(u, undefined, e[0] + x, e[1]); t.path = [...PATROL_WAY].reverse().slice(1).map(p => ({ x: p[0] + x, z: p[1] })); t.path.push({ x, z: WC + 3 }, { x, z: HALF - 2 });
+    t.delay = k * .6; t.marching = t.outside = true; t.onArrive = a => { a.outside = false; const h = homeOf(u); if (goTo(a, h.x, h.z, null)) a.onArrive = q => { q.dead = true; }; else a.dead = true; }; G.troops.push(t);
+  });
 }
 
 /* ---------------- habitants : ils portent les récoltes aux réserves ---------------- */
 function syncFolk() {
   const n = G.S.blds.filter(b => b.level >= 1 && !B[b.type].decor).length, want = Math.min(7, 1 + Math.floor(n * .6));
   while (LIFE.folk.length > want) killActor(LIFE.folk.pop());
-  while (LIFE.folk.length < want) { const d = doorOf(townhall()) || { x: 0, z: 5 }; const a = mkActor('folk', { look: LIFE.folk.length % FOLK.length }, d.x, d.z); a.wait = LIFE.folk.length * 1.2; LIFE.folk.push(a); }
+  while (LIFE.folk.length < want) { const d = doorOf(pick1(G.S.blds)) || { x: 0, z: 5 }; const a = mkActor('folk', { look: LIFE.folk.length % FOLK.length }, d.x, d.z); a.wait = LIFE.folk.length * 1.2; LIFE.folk.push(a); }
   while (LIFE.builders.length < WORKERS) {
     const a = mkActor('folk', { look: 0, builder: true }, LIFE.builders.length ? 2.4 : -2.4, 4); a.spd = 1.7; LIFE.builders.push(a);
     a.obj.userData.hit = () => { const o = a.obj; if (a.job) G.fx.spark(o.position.x + Math.sin(o.rotation.y) * .5, .45, o.position.z + Math.cos(o.rotation.y) * .5, 3, 0xffd48a, .5); };
@@ -213,7 +192,7 @@ function builderThink(a, dt) {
     const u = ups.find(u => !LIFE.builders.some(b => b.job === jobKey(u)));
     if (u) {
       a.job = jobKey(u); let d;
-      if (u.kind === 'bld') d = doorOf(u.obj); else d = u.kind === 'walls' ? { x: -9, z: 14.9, face: 0 } : { x: 2.4, z: 14.7, face: 0 };
+      if (u.kind === 'bld') d = doorOf(u.obj); else d = u.kind === 'walls' ? { x: -HALF + 4.4, z: HALF - 4.4, face: -Math.PI / 4 } : { x: 2.4, z: HALF - .3, face: 0 };
       a.obj.userData.work = false; if (d && goTo(a, d.x, d.z, d.face)) a.onArrive = () => { if (a.job) a.obj.userData.work = true; }; return;
     }
     if (a.path.length) return; a.wait -= dt; if (a.wait > 0) return; a.face = null; const h = doorOf(townhall()) || { x: 0, z: 5 };
@@ -225,25 +204,26 @@ const jobKey = u => u.kind === 'bld' ? 'b' + u.id : u.kind;
 /* ---------------- sentinelles sur le chemin de ronde ---------------- */
 function guardCount() { return Math.min(8, 2 + Math.floor((G.S.walls.level - 1) * .6)); }
 function syncGuards() {
-  for (const g of LIFE.guards) killActor(g); LIFE.guards = []; const n = guardCount(), mid = W.wallTier >= 1 ? 2.2 : 0;
-  // tronçons entre deux tours : [côté, début, fin]
-  const seg = mid ? [[1, -13.6, -4.4], [3, 2.2, 13.6], [0, 2.2, 13.6], [2, -13.6, -2.2], [1, 4.4, 13.6], [2, 2.2, 13.6], [0, -13.6, -2.2], [3, -13.6, -2.2]] : [[1, -13.6, -4.4], [0, -13.4, 13.4], [2, -13.4, 13.4], [3, -13.4, 13.4], [1, 4.4, 13.6]];
+  for (const g of LIFE.guards) killActor(g); LIFE.guards = []; const n = guardCount();
+  // un tronçon entre deux tours pour chacun : [côté, début, fin], les plus visibles d'abord
+  const L = WC - WCUT - 1.9, D = WCUT * .7071 - 1.9, seg = [[6, -D, D], [3, -L, L], [5, -D, D], [0, -L, L], [2, -L, L], [4, -D, D], [7, -D, D], [1, 4.2, L + .2]];
   for (let k = 0; k < Math.min(n, seg.length); k++) {
     const a = mkActor(k % 2 ? 'archer' : 'knight', undefined, 0, 0); a.obj.scale.setScalar(1.6); a.spd = .95; a.seg = seg[k]; a.u = seg[k][1] + Math.random() * (seg[k][2] - seg[k][1]); a.dir = Math.random() < .5 ? 1 : -1; a.wait = 0; LIFE.guards.push(a);
   }
 }
 function guardStep(a, dt, t) {
   const [s, lo, hi] = a.seg, o = a.obj; if (a.wait > 0) a.wait -= dt; else { a.u += a.dir * a.spd * dt; if (a.u > hi || a.u < lo) { a.u = clamp(a.u, lo, hi); a.dir *= -1; a.wait = 2 + Math.random() * 4; } else if (Math.random() < dt * .04) a.wait = 3 + Math.random() * 3; }
-  const [x, z] = sideXZ(s, a.u, -OUT[s] * .08); o.position.set(x, W.wallH + .05, z); const mv = a.wait <= 0;
-  const out = s === 0 ? Math.PI : s === 1 ? 0 : s === 2 ? Math.PI / 2 : -Math.PI / 2, al = s < 2 ? (a.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (a.dir > 0 ? 0 : Math.PI);
+  const [x, z] = sideXZ(s, a.u, -.08), [nx, nz] = SIDE_N[s]; o.position.set(x, W.wallH + .05, z); const mv = a.wait <= 0;
+  const out = sideAng(s), al = Math.atan2(nz * a.dir, -nx * a.dir);
   turnTo(o, mv ? al : out, dt, 6); o.userData.update(t, mv, dt); o.visible = !W.wallPop;
 }
 
 /* ---------------- boucle ---------------- */
 LIFE.update = function (dt, t) {
-  if (G.troopDirty) syncTroops();
   LIFE.folkT -= dt; if (LIFE.folkT <= 0) { LIFE.folkT = 2; syncFolk(); }
-  for (const a of G.troops) { if (a.marching && !a.outside && a.path.length && a.obj.position.z > 12.9 && Math.abs(a.obj.position.x) < 1.6) a.outside = true; troopThink(a, dt); if (!a.gone) stepActor(a, dt, t); }
+  for (const a of G.troops) { if (a.marching && !a.outside && a.path.length && a.obj.position.z > HALF - 2.1 && Math.abs(a.obj.position.x) < 1.6) { a.outside = true; a.marching = false; } stepActor(a, dt, t); }
+  if (G.troops.some(a => a.dead)) G.troops = G.troops.filter(a => { if (a.dead) killActor(a); return !a.dead; });
+  drillUpdate(dt, t);
   for (const a of LIFE.folk) { folkThink(a, dt); stepActor(a, dt, t); }
   for (const a of LIFE.builders) { builderThink(a, dt); stepActor(a, dt, t); }
   for (const a of LIFE.guards) guardStep(a, dt, t);

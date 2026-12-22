@@ -48,29 +48,21 @@ function setupInput(cv) {
   cv.addEventListener('wheel', e => { // zoom doux vers le pointeur
     e.preventDefault(); const q = pt(e), V = W.view, g0 = W.goal || V, d1 = clamp((W.goal ? W.goal.dist : V.dist) * Math.exp(clamp(e.deltaY, -240, 240) * .0016), W.MIN_DIST, W.HOME.dist);
     const at = W.groundAt(q.x, q.y); const k = 1 - d1 / V.dist; W.vel.x = W.vel.z = 0; W.goal = { dist: d1, tx: at ? V.tx + (at.x - V.tx) * k : g0.tx, tz: at ? V.tz + (at.z - V.tz) * k : g0.tz };
-    const r = 19 * (W.HOME.dist - d1) / (W.HOME.dist - W.MIN_DIST); W.goal.tx = clamp(W.goal.tx, W.HOME.tx - r, W.HOME.tx + r); W.goal.tz = clamp(W.goal.tz, W.HOME.tz - r, W.HOME.tz + r);
+    const r = PANR * (W.HOME.dist - d1) / (W.HOME.dist - W.MIN_DIST); W.goal.tx = clamp(W.goal.tx, W.HOME.tx - r, W.HOME.tx + r); W.goal.tz = clamp(W.goal.tz, W.HOME.tz - r, W.HOME.tz + r);
   }, { passive: false });
 }
 function onTap(x, y) {
   if (UI.open === 'shop') { UI.closeShop(); return; }
   if (G.mode === 'place') { moveGhostTo(x, y); return; }
   const ent = W.pick(x, y);
-  if (G.sel && G.sel.kind === 'unit' && (!ent || ent.kind !== 'bld' && ent.kind !== 'unit')) { const g = W.groundAt(x, y); if (g && Math.max(Math.abs(g.x), Math.abs(g.z)) < HALF + .5) { sendUnits(G.sel.u, g.x, g.z); return; } }
   if (!ent) { deselect(); return; }
-  if (ent.kind === 'bld') { const b = G.S.blds.find(q => q.id === ent.id); if (b && B[b.type].prod && !b.up && b.level >= 1 && b.stored >= readyAt(b) && collect(b.id) > 0) return; }
-  select(ent.kind === 'bld' ? { kind: 'bld', id: ent.id } : ent.kind === 'unit' ? { kind: 'unit', u: ent.u } : { kind: ent.kind });
+  if (ent.kind === 'bld') { const b = G.S.blds.find(q => q.id === ent.id); if (b && B[b.type].prod && !b.up && b.level >= 1 && b.stored >= readyAt(b) && collectType(b.id) > 0) return; }
+  select(ent.kind === 'bld' ? { kind: 'bld', id: ent.id } : { kind: ent.kind });
 }
 
 /* avance le jeu de dt secondes réelles ; l'horloge réelle fait foi, même onglet masqué */
 function step(dt) {
-  const sp = G.S.speed || 1;
-  if (sp > 1) {
-    const extra = (sp - 1) * dt * 1000;
-    allUps().forEach(u => { u.obj.up.end -= extra; });
-    G.S.blds.forEach(b => { if (b.q && b.q.length && b.q[0].end) b.q[0].end -= extra; });
-    if (G.S.patrol && !G.S.patrol.back) G.S.patrol.end -= extra; if (G.S.bless) { G.S.bless.end -= extra; G.S.bless.next -= extra; }
-  }
-  tick(Math.min(dt, 8 * 3600) * sp);
+  tick(Math.min(dt, 8 * 3600));
 }
 
 let _near = false, _fr = 0;
@@ -81,18 +73,17 @@ function frame(ts) {
   const dt = Math.min(.1, Math.max(0, (ts - _last) / 1000)); _last = ts; _clock += dt; _acc += dt; _save += dt;
   const now = Date.now(); step(Math.max(0, (now - G.lastTick) / 1000)); G.lastTick = now;
   LIFE.update(dt, _clock); G.fx.update(dt); bounceUpdate(dt); W.gateUpdate(dt);
-  for (const id in G.hold) { const u = G.hold[id].userData; if (u.model.userData.anim) for (const f of u.model.userData.anim) f(_clock, dt); if (u.scaf && u.scaf.visible) u.scaf.userData.update(_clock, dt); }
+  for (const id in G.hold) { const u = G.hold[id].userData; if (u.model.userData.anim) for (const f of u.model.userData.anim) f(_clock, dt); if (u.model.userData.fill) { const b = G.S.blds.find(x => x.id === +id); if (b) u.model.userData.fill(Math.min(1, b.stored / readyAt(b))); } if (u.scaf && u.scaf.visible) u.scaf.userData.update(_clock, dt); }
   for (const g of [W.wallGroup, W.gateGroup]) if (g && g.userData.anim) for (const f of g.userData.anim) f(_clock, dt);
   for (const k in W.wallWork) if (W.wallWork[k].visible) W.wallWork[k].userData.update(_clock, dt);
   if (G.place) { const k = 1 + Math.sin(_clock * 5) * .02; G.place.tile.scale.set(k, k, 1); }
   if (selMesh) { const k = 1 + Math.sin(_clock * 4.5) * .025; selMesh.scale.set(k, 1, k); }
   const sk = G.sel && G.sel.kind; glow('wallblk', sk === 'walls'); glow('gateblk', sk === 'gate');
   W.smokeUpdate(dt, G.emit);
-  W.sceneUpdate(dt, _clock);
   if (W.dragging) W.updateCamera(); else W.camStep(dt);
   if (UI.armyOn && UI.armyUnit) { UI.armyUnit.userData.update && UI.armyUnit.userData.update(_clock, UI.armyWalk, dt); W.previewDraw(_clock * .55 + .6); }
   // ombres : une image sur deux suffit ; de loin, les petits personnages ont une ombre simplifiée
-  const near = W.view.dist < 34; if (near !== _near) { _near = near; for (const a of LIFE.all()) shadowLOD(a, near); }
+  const near = W.view.dist < 46; if (near !== _near) { _near = near; for (const a of LIFE.all()) shadowLOD(a, near); }
   W.renderer.shadowMap.needsUpdate = (_fr++ & 1) === 0;
   W.renderer.render(W.scene, W.camera);
   UI.updateLabels();
@@ -102,19 +93,17 @@ function frame(ts) {
 
 function start(data) {
   const sv = loadSave(data); G.loaded = !!sv; G.S = sv || newState();
-  G.S.speed = G.S.speed || 1;
   VP.update(); const cv = $('#c'); W.init(cv); G.fx.init(); W.renderer.shadowMap.autoUpdate = false; W.renderer.shadowMap.needsUpdate = true;
-  rebuildOcc(); W.buildWalls(G.S.walls.level); W.buildGate(G.S.gate.level);
+  rebuildOcc(); settle(); W.buildWalls(G.S.walls.level); W.buildGate(G.S.gate.level);
   for (const b of G.S.blds) spawnVisual(b);
   collectEmitters(); UI.init(); setupInput(cv);
-  syncFolk(); syncTroops();
+  syncFolk();
   const off = Math.max(0, (Date.now() - G.S.saved) / 1000); G.lastTick = Date.now(); step(off);
-  if (G.troopDirty) syncTroops(); UI.hud(); W.home();
-  if (G.loaded && off > 60) UI.toast('Bon retour ! Ton domaine a travaillé ' + fmtTime(Math.min(off, 8 * 3600)) + '.', 'good');
+  UI.hud(); W.home();
   addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
   if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => JSON.parse(JSON.stringify(G.S)));
   requestAnimationFrame(frame);
-  if (!G.loaded) UI.toast('Bienvenue dans ton domaine fortifié.', 'good');
+  accStart();
   document.body.dataset.ready = '1';
 }
 window.addEventListener('error', e => { console.error('ERR', e.message, e.filename + ':' + e.lineno); });
