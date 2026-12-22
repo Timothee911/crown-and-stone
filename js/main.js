@@ -65,12 +65,14 @@ function step(dt) {
   tick(Math.min(dt, 8 * 3600));
 }
 
-let _near = false, _fr = 0, _skip = 0, _shEvery = 2, _slow = 0, _fast = 0, _pr = 0;
+const NEAR_D = 29; let _near = false, _skip = 0, _slow = 0, _fast = 0, _pr = 0, _cap = 0;
 /* l'image s'allège toute seule si l'appareil peine, et redevient fine s'il tient bien */
 function pace(dt) {
-  if (_soft) return; const r = W.renderer; if (!_pr) _pr = r.getPixelRatio(); if (_clock < 4 || document.hidden) return;
-  if (dt > .034) { _slow += dt; _fast = 0; } else { _slow = Math.max(0, _slow - dt * .5); _fast += dt; }
-  if (_slow > 1.6) { _slow = 0; const p = r.getPixelRatio(); if (p > .75) { r.setPixelRatio(Math.max(.7, p * .8)); r.setSize(VP.w, VP.h, false); } _shEvery = 4; }
+  if (_soft) return; const r = W.renderer; if (!_pr) { _pr = _cap = r.getPixelRatio(); } if (_clock < 6 || document.hidden || dt >= .1) return;
+  if (dt > .03) { _slow += dt; _fast = 0; } else { _slow = Math.max(0, _slow - dt * .5); _fast += dt; }
+  if (W.dragging || W.goal || W.back !== W.backTo) return; // jamais pendant un déplacement : l'image sauterait
+  const p = r.getPixelRatio(), low = Math.min(_pr, 1), set = v => { r.setPixelRatio(v); r.setSize(VP.w, VP.h, false); W.redraw = true; _slow = _fast = 0; };
+  if (_slow > 2 && p > low + .01) { _cap = Math.max(low, p * .85); set(_cap); } else if (_fast > 25 && p < _pr - .01 && !W.paced) { W.paced = true; set(Math.min(_pr, p / .85)); }
 }
 let _last = performance.now(), _clock = 0, _acc = 0, _save = 0;
 function glow(key, on) { const m = flatMat(key); const k = on ? .16 + Math.sin(_clock * 4) * .07 : 0; m.emissive.setRGB(k * 1.2, k, k * .35); }
@@ -89,10 +91,11 @@ function frame(ts) {
   if (W.dragging) W.updateCamera(); else W.camStep(dt);
   if (UI.armyOn && UI.armyUnit) { UI.armyUnit.userData.update && UI.armyUnit.userData.update(_clock, UI.armyWalk, dt); W.previewDraw(_clock * .55 + .6); }
   // ombres : une image sur deux suffit ; de loin, les petits personnages ont une ombre simplifiée
-  const near = W.view.dist < 46; if (near !== _near) { _near = near; for (const a of LIFE.all()) shadowLOD(a, near); }
-  pace(dt);
+  const near = W.view.dist < NEAR_D; if (near !== _near) { _near = near; for (const a of LIFE.all()) shadowLOD(a, near); }
+  pace(dt); W.blobTick(LIFE.all());
   if (_soft) W.renderer.render(W.scene, W.camera);
-  else if (UI.open !== 'panel' && UI.open !== 'settings' && UI.open !== 'army' || !(++_skip % 6)) { W.renderer.shadowMap.needsUpdate = _fr++ % _shEvery === 0; W.renderer.render(W.scene, W.camera); }
+  else if (!UI.win || W.redraw || W.back !== W.backTo || !(++_skip % (UI.armyOn ? 3 : 2))) { W.redraw = false; // changer la taille efface l'image : on redessine tout de suite
+    const sh = W.renderer.shadowMap.needsUpdate = W.shadowTick(); if (sh) W.fullOn(); W.renderer.render(W.scene, W.camera); if (sh) W.fullOff(); }
   UI.updateLabels();
   if (_acc > .25) { _acc = 0; UI.hud(); UI.tickSheet(); }
   if (_save > 6) { _save = 0; save(); }

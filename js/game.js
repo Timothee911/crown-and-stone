@@ -75,10 +75,6 @@ function cityPower() {
 }
 function readyStores() { return G.S.blds.filter(b => { const d = B[b.type]; return d.prod && b.level >= 1 && !b.up && b.stored >= readyAt(b); }); }
 const readyAt = b => Math.max(8, prodRate(B[b.type], b.level) * 20);
-function collectAll() {
-  let n = 0, full = false; for (const b of readyStores()) { const r = collect(b.id, true, n * 130); if (r > 0) n++; else full = true; }
-  if (!n) UI.toast(full ? 'Stock plein : améliore ton stockage.' : 'Rien à récolter pour l\'instant.'); UI.refresh(); save();
-}
 /* marché */
 function trade(from, to, n) {
   const m = G.S.blds.filter(b => b.type === 'market' && b.level >= 1).reduce((a, b) => Math.max(a, b.level), 0); if (!m || from === to) return;
@@ -174,10 +170,18 @@ function upInfo(ent) {
   if (ent.d.id !== 'townhall' && next > hdvLevel()) { info.reason = 'hdv'; return info; }
   info.cost = ent.d.id === 'townhall' ? hdvCost(L) : costFor(ent.d, next);
   info.dur = durFor(ent.d, next);
+  if (ent.d.id === 'townhall' && hdvMissing().length) { info.reason = 'build'; return info; }
   if (workersBusy() >= WORKERS) { info.reason = 'workers'; return info; }
   if (!canAfford(info.cost)) { info.reason = 'afford'; return info; }
   info.ok = true; return info;
 }
+/* l'hôtel de ville ne monte que si tout ce qu'il propose à son niveau est construit (le niveau des bâtiments ne compte pas) */
+function hdvMissing() {
+  const L = hdvLevel(), out = [];
+  for (const d of Object.values(B)) { if (d.fixed) continue; const need = countAllowed(d, L), have = G.S.blds.filter(b => b.type === d.id && b.level >= 1).length; if (have < need) out.push({ d, have, need }); }
+  return out;
+}
+const missingN = () => hdvMissing().reduce((a, m) => a + m.need - m.have, 0);
 function startUpgrade(ref) {
   const ent = getEnt(ref); if (!ent) return false;
   const info = upInfo(ent);
@@ -192,6 +196,7 @@ function upReasonText(info, ent) {
     case 'workers': return 'Tes 2 ouvriers sont déjà occupés.';
     case 'afford': return 'Pas assez de ressources.';
     case 'hdv': return "Améliore d'abord l'hôtel de ville au niveau " + info.next + '.';
+    case 'build': return 'Construis d\'abord : ' + hdvMissing().map(m => m.d.name + (m.need > 1 ? ' (' + m.have + '/' + m.need + ')' : '')).slice(0, 3).join(', ') + (hdvMissing().length > 3 ? '…' : '.');
     case 'max': return 'Niveau maximum atteint.';
     default: return '';
   }
@@ -335,9 +340,21 @@ function canSave() {
 /* connecté : écran d'attente jusqu'à l'arrivée de la partie, et aucune question posée */
 function accStart() {
   if (!accUid()) { if (window.TimAccount) setInterval(() => { if (accUid()) canSave(); }, 500); return; }
+  accWatch();
   const v = document.createElement('div'); v.id = 'accWait'; document.body.appendChild(v); const t0 = Date.now();
   const cloud = () => { const b = document.querySelector('[data-c="cloud"]'); if (b) b.click(); }; new MutationObserver(cloud).observe(document.body, { childList: true }); cloud();
   const t = setInterval(() => { const ok = canSave(); if (ok || !ACC.frozen && Date.now() - t0 > 12000) { v.remove(); clearInterval(t); } }, 100);
+}
+/* le serveur refait les comptes de chaque partie envoyée. S'il la refuse vraiment, on reprend la dernière partie valide */
+function accWatch() {
+  const key = 'rempart-reprise', t = setInterval(async () => {
+    if (document.hidden || ACC.frozen || _resetting || !ACC.uid || accUid() !== ACC.uid || !window.TimAccount.rpc) return; let r; try { r = await window.TimAccount.rpc('cs_etat'); } catch (e) { return; }
+    if (r && r.status === 404) { clearInterval(t); return; } const j = r && r.ok && r.j; if (!j || !(j.refus >= 3) || j.manque !== null && j.manque !== undefined && j.manque < 3600) return; // petit écart (réseau coupé) : ça se rattrape tout seul
+    try {
+      if (Date.now() - (+localStorage.getItem(key) || 0) < 6e5 || ACC.frozen || accUid() !== ACC.uid) return; const raw = j.partie || JSON.stringify(newState()); if (!JSON.parse(raw).blds) return;
+      ACC.frozen = true; localStorage.setItem(key, String(Date.now())); localStorage.setItem('rempart-refus-' + ACC.uid, JSON.stringify(G.S)); localStorage.setItem(bakKey(ACC.uid), raw); localStorage.setItem(SAVE_KEY, raw); location.reload();
+    } catch (e) { }
+  }, 30000);
 }
 function save() {
   if (!canSave()) return;
@@ -426,7 +443,7 @@ function confirmPlace() {
     endPlace(); save(); UI.refresh(); select({ kind: 'bld', id: b.id }); return;
   }
   const b = startBuild(p.type, p.i, p.j);
-  if (b) { endPlace(); select({ kind: 'bld', id: b.id }); }
+  if (b) { endPlace(); UI.hud(); if (G.hold[b.id]) G.hold[b.id].userData.pulse = 1; } // la barre principale revient : on peut enchaîner
 }
 
 /* ---------------- sélection ---------------- */

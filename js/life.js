@@ -56,13 +56,14 @@ function findPath(x, z, tx, tz) {
 /* ---------------- acteurs ---------------- */
 function mkActor(type, opts, x, z) {
   const obj = makeUnit(type, opts); obj.scale.multiplyScalar(U_SIZE[type]); obj.position.set(x, groundY(x, z), z); obj.rotation.y = Math.random() * 6.28; W.scene.add(obj);
-  const a_ = { obj }; a_.big = null; shadowLOD(a_, W.view.dist < 46);
+  const a_ = { obj }; a_.big = null; shadowLOD(a_, W.view.dist < NEAR_D);
   return { type, obj, path: [], moving: false, wait: Math.random() * 3, delay: 0, spd: U_SPEED[type], r: U_RAD[type] };
 }
 LIFE.all = () => [...G.troops, ...LIFE.folk, ...LIFE.builders, ...LIFE.guards];
-/* de loin, seule la plus grosse pièce (le torse) projette une ombre */
+/* de loin, les personnages ont moins de détails ; leur ombre est dessinée par W.blobTick */
 function shadowLOD(a, near) {
-  let big = null, bn = 0; a.obj.traverse(o => { if (o.isMesh && o.material.visible !== false) { if (!o.userData.full) o.userData.full = o.geometry; o.geometry = near && !_soft ? o.userData.full : lodGeo(o.userData.full); o.castShadow = near || _soft; const n = o.geometry.attributes.position.count; if (n > bn) { bn = n; big = o; } } }); if (big) big.castShadow = true;
+  if (!_soft) { a.obj.traverse(o => { if (!o.isMesh) return; o.castShadow = false; if (!o.userData.full) { o.userData.full = o.geometry; o.userData.far = lodGeo(o.geometry); } o.geometry = near ? o.userData.full : o.userData.far; }); return; }
+  let big = null, bn = 0; a.obj.traverse(o => { if (o.isMesh && o.material.visible !== false) { if (!o.userData.full) o.userData.full = o.geometry; o.geometry = near && !_soft ? o.userData.full : lodGeo(o.userData.full); o.castShadow = _soft; const n = o.geometry.attributes.position.count; if (n > bn) { bn = n; big = o; } } }); if (big && _soft) big.castShadow = true;
 }
 const groundY = (x, z) => 0;
 function goTo(a, x, z, face) { const p = findPath(a.obj.position.x, a.obj.position.z, x, z); if (!p) return false; a.path = p; a.goal = { x, z }; a.face = face; a.outside = false; return true; }

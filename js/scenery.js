@@ -30,7 +30,7 @@ W.buildTerrain = function () {
     }), 0, 0, n, n);
     dabs(c, rng(5), n, 900, 5, 30, .15, ['222,204,136', '136,132,66', '160,130,74']);
   });
-  const t = new THREE.Mesh(new THREE.PlaneGeometry(GSZ, GSZ), new THREE.MeshStandardMaterial({ map: paintTex(cv), roughness: 1 })); t.rotation.x = -Math.PI / 2; t.position.y = -.01; t.receiveShadow = true; W.scene.add(t); W.terrain = t;
+  const t = new THREE.Mesh(new THREE.PlaneGeometry(GSZ, GSZ), dullMat({ map: paintTex(cv), roughness: 1 })); t.rotation.x = -Math.PI / 2; t.position.y = -.01; t.receiveShadow = true; W.scene.add(t); W.terrain = t;
 };
 W.buildYard = function () {
   const S = 43, n = 1024, cv = mkCanvas(n, n, c => {
@@ -43,5 +43,5 @@ W.buildYard = function () {
   });
   const a = HALF + 1.6, b = HALF - 6.4, s = new THREE.Shape([[-b, -a], [b, -a], [a, -b], [a, b], [b, a], [-b, a], [-a, b], [-a, -b]].map(p => new THREE.Vector2(p[0], p[1]))), g = new THREE.ShapeGeometry(s), p = g.attributes.position, uv = g.attributes.uv;
   for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / S + .5, p.getY(i) / S + .5);
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: paintTex(cv), roughness: 1 })); m.rotation.x = -Math.PI / 2; m.position.y = .012; m.receiveShadow = true; W.scene.add(m);
+  const m = new THREE.Mesh(g, dullMat({ map: paintTex(cv), roughness: 1 })); m.rotation.x = -Math.PI / 2; m.position.y = .012; m.receiveShadow = true; W.scene.add(m);
 };

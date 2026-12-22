@@ -236,6 +236,14 @@ function tube(p, a, b, r1, r2, m, seg) {
    Le résultat est partagé entre tous les exemplaires identiques.
    ============================================================ */
 const _bakes = {};
+/* matière mate : même rendu, calcul de lumière bien plus léger (le moteur de secours garde l'ancienne) */
+function dullMat(o) { if (_soft) return new THREE.MeshStandardMaterial(o); const q = { ...o }; delete q.roughness; delete q.metalness; return new THREE.MeshLambertMaterial(q); }
+/* couleurs unies : peintes dans la géométrie, donc une seule matière pour toutes */
+const _tint = {};
+function tintMat(m) {
+  if (_soft || !m.isMeshStandardMaterial && !m.isMeshLambertMaterial || m.map || m.envMap || m.bumpMap || m.transparent || m.vertexColors || m.metalness > .3 || m.userData.own || m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > 0) return null;
+  return _tint[m.side] || (_tint[m.side] = dullMat({ vertexColors: true, side: m.side }));
+}
 function _nodes(root) { const l = []; root.traverse(o => l.push(o)); return l; }
 function _findMoving(root, play) {
   const N = _nodes(root), snap = N.map(o => ({ p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone(), v: o.visible }));
@@ -243,20 +251,21 @@ function _findMoving(root, play) {
   const check = () => { for (let i = 1; i < N.length; i++) { if (mv[i]) continue; const o = N[i], s = snap[i]; if (o.visible !== s.v || o.position.distanceToSquared(s.p) > 1e-9 || Math.abs(o.quaternion.dot(s.q)) < 1 - 1e-7 || o.scale.distanceToSquared(s.s) > 1e-9) mv[i] = true; } };
   play(root, check); return mv;
 }
-function _mergeMeshes(items) { // items : [{mesh, m: Matrix4 relative à l'ancre}]
-  let n = 0; const src = items.map(({ mesh, m }) => { const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry; n += g.attributes.position.count; return { g, m }; });
-  const P = new Float32Array(n * 3), NO = new Float32Array(n * 3), U = new Float32Array(n * 2); let o = 0; const v = new THREE.Vector3(), nm = new THREE.Matrix3();
-  for (const { g, m } of src) {
+function _mergeMeshes(items, tint) { // items : [{mesh, m: Matrix4 relative à l'ancre}]
+  let n = 0; const src = items.map(({ mesh, m }) => { const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry; n += g.attributes.position.count; return { g, m, c: tint && mesh.material.color }; });
+  const P = new Float32Array(n * 3), NO = new Float32Array(n * 3), U = new Float32Array(n * 2), CO = tint && new Float32Array(n * 3); let o = 0; const v = new THREE.Vector3(), nm = new THREE.Matrix3();
+  for (const { g, m, c } of src) {
     const p = g.attributes.position, no = g.attributes.normal, u = g.attributes.uv; nm.getNormalMatrix(m);
     for (let i = 0; i < p.count; i++) {
       v.fromBufferAttribute(p, i).applyMatrix4(m); P[(o + i) * 3] = v.x; P[(o + i) * 3 + 1] = v.y; P[(o + i) * 3 + 2] = v.z;
       v.fromBufferAttribute(no, i).applyMatrix3(nm).normalize(); NO[(o + i) * 3] = v.x; NO[(o + i) * 3 + 1] = v.y; NO[(o + i) * 3 + 2] = v.z;
+      if (CO) { CO[(o + i) * 3] = c.r; CO[(o + i) * 3 + 1] = c.g; CO[(o + i) * 3 + 2] = c.b; }
       if (u) { U[(o + i) * 2] = u.getX(i); U[(o + i) * 2 + 1] = u.getY(i); }
     }
     o += p.count;
   }
   const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.BufferAttribute(P, 3)); out.setAttribute('normal', new THREE.BufferAttribute(NO, 3)); out.setAttribute('uv', new THREE.BufferAttribute(U, 2));
+  out.setAttribute('position', new THREE.BufferAttribute(P, 3)); out.setAttribute('normal', new THREE.BufferAttribute(NO, 3)); out.setAttribute('uv', new THREE.BufferAttribute(U, 2)); if (CO) out.setAttribute('color', new THREE.BufferAttribute(CO, 3));
   return out;
 }
 /* key : clé de partage (null = pas de partage) ; trial() : exemplaire d'essai ; play(root, check) : joue les animations */
@@ -270,15 +279,15 @@ function bake(root, key, trial, play) {
       if (!i || mv[i] || !o.isMesh || o.isInstancedMesh || o.children.length || Array.isArray(o.material) || o.material.vertexColors || o.material.visible === false || !o.geometry.attributes.normal) return;
       const m = new THREE.Matrix4(); let a = o; do { a.updateMatrix(); m.premultiply(a.matrix); a = a.parent; } while (a !== root && !mv[idx.get(a)]);
       if (m.determinant() <= 0) return;
-      const ai = idx.get(a), k = ai + '|' + o.material.uuid + '|' + o.castShadow + o.receiveShadow;
-      if (!groups.has(k)) groups.set(k, { a: ai, mat: o.material, cs: o.castShadow, rs: o.receiveShadow, ro: o.renderOrder, items: [] });
+      const ai = idx.get(a), tm = tintMat(o.material), k = ai + '|' + (tm || o.material).uuid + '|' + o.castShadow + o.receiveShadow;
+      if (!groups.has(k)) groups.set(k, { a: ai, mat: tm || o.material, tint: !!tm, cs: o.castShadow, rs: o.receiveShadow, ro: o.renderOrder, items: [] });
       groups.get(k).items.push({ mesh: o, m }); drop.push(i);
     });
-    R = { n: N.length, mv, drop, parts: [...groups.values()].map(g => ({ a: g.a, mat: g.mat, cs: g.cs, rs: g.rs, ro: g.ro, geo: _mergeMeshes(g.items) })) };
+    R = { n: N.length, mv, drop, parts: [...groups.values()].map(g => ({ a: g.a, mat: g.mat, cs: g.cs, rs: g.rs, ro: g.ro, geo: _mergeMeshes(g.items, g.tint) })) };
     if (key) _bakes[key] = R;
   } else if (R.n !== N.length) return root;
   for (const i of R.drop) N[i].parent.remove(N[i]);
-  for (const p of R.parts) { const m = new THREE.Mesh(p.geo, p.mat); m.castShadow = p.cs; m.receiveShadow = p.rs; m.renderOrder = p.ro; N[p.a].add(m); }
+  for (const p of R.parts) { const m = new THREE.Mesh(p.geo, p.mat); m.castShadow = p.cs; m.receiveShadow = p.rs; m.renderOrder = p.ro; m.userData.still = !p.a; N[p.a].add(m); }
   // groupes vides devenus inutiles
   for (let i = N.length - 1; i > 0; i--) { const o = N[i]; if (!R.mv[i] && !o.isMesh && !o.isSprite && !o.children.length && o.parent) o.parent.remove(o); }
   return root;

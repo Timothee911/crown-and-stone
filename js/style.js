@@ -22,7 +22,7 @@ const PAL = { n: 0, map: new Map(), cv: null, tex: null, mat: null };
 function palInit() {
   PAL.cv = document.createElement('canvas'); PAL.cv.width = PAL.cv.height = 1024; PAL.cx = PAL.cv.getContext('2d');
   const t = PAL.tex = new THREE.CanvasTexture(PAL.cv); t.encoding = THREE.sRGBEncoding; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter;
-  PAL.mat = new THREE.MeshStandardMaterial({ map: t, roughness: .86, metalness: 0 });
+  PAL.mat = dullMat({ map: t, roughness: .86 });
 }
 function tone(hex) {
   let i = PAL.map.get(hex); if (i !== undefined) return i; if (!PAL.cv) palInit(); i = PAL.n++; PAL.map.set(hex, i);

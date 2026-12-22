@@ -23,6 +23,82 @@ function makeRenderer(canvas, o) {
   if (canvas.getContext('2d') === null) { const c = canvas.cloneNode(); canvas.replaceWith(c); canvas = c; }
   return new SoftRenderer({ canvas, ...o });
 }
+/* contour d'ombre doux en 4 à 9 lectures au lieu de 16 */
+{ const k = 'shadowmap_pars_fragment', s = THREE.ShaderChunk[k], a = s.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )'), b = s.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )', a);
+  if (a > 0 && b > a) THREE.ShaderChunk[k] = s.slice(0, a) + `#elif defined( SHADOWMAP_TYPE_PCF_SOFT )
+      vec2 tx = vec2( 1.0 ) / shadowMapSize; vec2 q = shadowCoord.xy * shadowMapSize; vec2 f = fract( q ); vec2 c = ( floor( q ) + 0.5 ) * tx; float z = shadowCoord.z; vec2 g = 1.0 - f;
+      float s0 = texture2DCompare( shadowMap, c - tx, z ), s1 = texture2DCompare( shadowMap, c + vec2( tx.x, -tx.y ), z ), s2 = texture2DCompare( shadowMap, c + vec2( -tx.x, tx.y ), z ), s3 = texture2DCompare( shadowMap, c + tx, z );
+      shadow = ( s0 + s1 + s2 + s3 ) * 0.25; // quatre coins identiques : en plein soleil ou en pleine ombre, inutile d'aller plus loin
+      if ( shadow > 0.1 && shadow < 0.9 ) shadow = ( g.y * ( g.x * s0 + texture2DCompare( shadowMap, c + vec2( 0.0, -tx.y ), z ) + f.x * s1 )
+        + g.x * texture2DCompare( shadowMap, c + vec2( -tx.x, 0.0 ), z ) + texture2DCompare( shadowMap, c, z ) + f.x * texture2DCompare( shadowMap, c + vec2( tx.x, 0.0 ), z )
+        + f.y * ( g.x * s2 + texture2DCompare( shadowMap, c + vec2( 0.0, tx.y ), z ) + f.x * s3 ) ) * 0.25;
+    ` + s.slice(b); }
+/* les bâtiments et les murs ne bougent pas : leurs ombres ne sont recalculées que si quelque chose a changé */
+let _shSig = null, _shDirty = true, _shN = 0;
+W.shadowTick = function () {
+  let s = 7; const add = v => { s = (s * 31 + v) % 1000000007; };
+  for (const g of [W.wallGroup, W.gateGroup]) if (g) { add(g.id); add(Math.round(g.scale.y * 300)); } add(Math.round(W.gateK * 60));
+  for (const k in W.wallWork) add(W.wallWork[k].visible ? 3 : 1);
+  for (const id in G.hold) { const h = G.hold[id], u = h.userData; add(u.model.id); add(Math.round(h.position.x * 8 + h.position.z * 900)); add(Math.round(h.scale.y * 300)); add(Math.round(u.model.scale.y * 60)); add((h.visible ? 1 : 0) + (u.scaf && u.scaf.visible ? 2 : 0)); }
+  if (s !== _shSig) { _shSig = s; _shDirty = true; } _shN++;
+  if (_shDirty && _shN % 2) { _shDirty = false; return true; } return false;
+};
+/* l'angle de vue ne change jamais : l'arrière et le dessous des murs et des bâtiments ne sont jamais visibles.
+   On les garde pour calculer les ombres, puis on dessine une version allégée. */
+const _lite = new WeakMap(); let _still = [], _cams = null; const _seen = new Map();
+function camSet() { // toutes les positions possibles de la caméra (zoom et déplacement), avec un peu de marge
+  if (_cams && _cams.h === W.HOME.dist && _cams.a === W.camera.aspect) return _cams; const H = W.HOME, L = [], cp = Math.cos(H.pitch), o = [cp * Math.sin(H.yaw), Math.sin(H.pitch), cp * Math.cos(H.yaw)];
+  for (const d of [W.MIN_DIST, 25, 31, 38, 46, 56, H.dist]) { const r = PANR * (H.dist - d) / (H.dist - W.MIN_DIST) + .6, n = Math.max(1, Math.ceil(r / 3)); for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) L.push(H.tx + r * a / n + o[0] * d, o[1] * d, H.tz + r * b / n + o[2] * d); }
+  const f = new THREE.Vector3(-o[0], -o[1], -o[2]), r = new THREE.Vector3().crossVectors(f, new THREE.Vector3(0, 1, 0)).normalize(), u = new THREE.Vector3().crossVectors(r, f), t = Math.tan(14 * Math.PI / 180);
+  _seen.clear(); return _cams = { L, f, r, u, tv: t, th: t * W.camera.aspect, h: H.dist, a: W.camera.aspect };
+}
+function canSee(x, y, z, nx, ny, nz) {
+  const C_ = camSet(), L = C_.L, f = C_.f, r = C_.r, u = C_.u;
+  for (let i = 0; i < L.length; i += 3) {
+    const a = x - L[i], b = y - L[i + 1], c = z - L[i + 2]; if (a * nx + b * ny + c * nz > 1.6) continue; // vue de dos (marge : la taille d'une case)
+    const d = a * f.x + b * f.y + c * f.z; if (Math.abs(a * r.x + b * r.y + c * r.z) < d * C_.th + 2.2 && Math.abs(a * u.x + b * u.y + c * u.z) < d * C_.tv + 2.2) return true;
+  }
+  return false;
+}
+function liteGeo(m) {
+  const g = m.geometry, e = m.matrixWorld.elements, key = [0, 2, 5, 8, 10, 12, 13, 14].map(i => e[i].toFixed(2)).join() + W.HOME.dist + '|' + W.camera.aspect; let c = _lite.get(g); if (!c) _lite.set(g, c = new Map()); if (c.has(key)) return c.get(key);
+  camSet(); const p = g.attributes.position, n = p.count, P = p.array, keep = []; if (c.size > 5) { for (const q of c.values()) if (q !== g) q.dispose(); c.clear(); }
+  for (let i = 0; i < n; i += 3) {
+    const j = i * 3, x0 = P[j], y0 = P[j + 1], z0 = P[j + 2], ax = P[j + 3] - x0, ay = P[j + 4] - y0, az = P[j + 5] - z0, bx = P[j + 6] - x0, by = P[j + 7] - y0, bz = P[j + 8] - z0;
+    const qx = ay * bz - az * by, qy = az * bx - ax * bz, qz = ax * by - ay * bx; let nx = e[0] * qx + e[8] * qz, ny = qy, nz = e[2] * qx + e[10] * qz; const l = Math.hypot(nx, ny, nz); if (!l) continue; nx = Math.round(nx / l * 6); ny = Math.round(ny / l * 6); nz = Math.round(nz / l * 6);
+    const cx = x0 + (ax + bx) / 3, cy = y0 + (ay + by) / 3, cz = z0 + (az + bz) / 3, X = Math.round((e[0] * cx + e[8] * cz + e[12]) / 2), Y = Math.round((e[5] * cy + e[13]) / 2), Z = Math.round((e[2] * cx + e[10] * cz + e[14]) / 2);
+    const k = ((((X + 40) * 90 + Z + 40) * 12 + Y + 2) * 13 + nx + 6) * 169 + (ny + 6) * 13 + nz + 6; let v = _seen.get(k); if (v === undefined) { const q = Math.hypot(nx, ny, nz) || 1; _seen.set(k, v = canSee(X * 2, Y * 2, Z * 2, nx / q, ny / q, nz / q)); }
+    if (v) keep.push(i);
+  }
+  let out = g; if (keep.length * 3 < n * .92) { out = new THREE.BufferGeometry(); for (const k in g.attributes) { const s = g.attributes[k], z = s.itemSize, A = new s.array.constructor(keep.length * 3 * z); keep.forEach((i, q) => A.set(s.array.subarray(i * z, (i + 3) * z), q * 3 * z)); out.setAttribute(k, new THREE.BufferAttribute(A, z, s.normalized)); } if (!g.boundingSphere) g.computeBoundingSphere(); out.boundingSphere = g.boundingSphere; }
+  c.set(key, out); return out;
+}
+W.fullOn = function () {
+  for (const s of _still) s.m.geometry = s.full; _still = []; const see = r => r && r.traverse(m => { if (m.isMesh && m.userData.still && !m.isInstancedMesh && !m.geometry.index && m.material.side === THREE.FrontSide) _still.push({ m, full: m.geometry }); });
+  see(W.wallGroup); see(W.gateGroup); for (const id in G.hold) see(G.hold[id].userData.model);
+};
+W.fullOff = function () { for (const s of _still) s.m.geometry = liteGeo(s.m); };
+/* ombre des personnages : une tache douce couchée dans le sens du soleil, toutes dessinées d'un coup */
+W.blobs = null; const _bm = new THREE.Matrix4(), _bp = new THREE.Vector3(), _bs = new THREE.Vector3(), _bq = new THREE.Quaternion(), _bh = {};
+W.blobTick = function (list) {
+  if (_soft) return; let B_ = W.blobs;
+  if (!B_) {
+    const cv = mkCanvas(64, 128, c => { // jambes, buste, tête : seul le flou est dessiné
+      c.shadowColor = '#fff'; c.shadowBlur = 7; c.shadowOffsetX = 200; c.fillStyle = '#fff'; c.beginPath(); c.moveTo(-179, 56); c.lineTo(-157, 56); c.lineTo(-163, 106); c.lineTo(-173, 106); c.fill();
+      c.beginPath(); c.ellipse(-168, 47, 15, 23, 0, 0, 7); c.fill(); c.beginPath(); c.arc(-168, 19, 9.5, 0, 7); c.fill();
+    });
+    const g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2); g.translate(0, 0, -.5 + .2);
+    B_ = W.blobs = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), color: 0x000000, transparent: true, opacity: .33, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 64);
+    B_.frustumCulled = false; B_.renderOrder = 1; _bq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(33, 24)); W.scene.add(B_);
+  }
+  let n = 0;
+  for (const a of list) {
+    const o = a.obj; if (!o.visible || n > 63) continue; let d = _bh[a.type];
+    if (!d) { const b = new THREE.Box3().setFromObject(o); d = _bh[a.type] = { h: Math.min(b.max.y - b.min.y, 2.6), w: { cavalry: 2.1, ballista: 2.6 }[a.type] || 1 }; }
+    const up = o.position.y > .3; _bs.set(d.w, 1, up ? d.h * .7 : d.h * 1.28); _bp.set(o.position.x, o.position.y + .03, o.position.z); B_.setMatrixAt(n++, _bm.compose(_bp, _bq, _bs));
+  }
+  B_.count = n; B_.instanceMatrix.needsUpdate = true;
+};
 W.init = function (canvas) {
   const portrait = false;
   const r = W.renderer || makeRenderer(canvas, {});
@@ -57,7 +133,7 @@ W.init = function (canvas) {
 
 W.resize = function () {
   VP.update(); const w = VP.w, h = VP.h; if (W._w === w && W._h === h) return; W._w = w; W._h = h; const home = W.view && W.view.dist >= W.HOME.dist - .5;
-  W.renderer.setSize(w, h, false);
+  W.renderer.setSize(w, h, false); W.redraw = true;
   W.camera.aspect = w / h; W.camera.fov = 28; W.camera.updateProjectionMatrix();
   W.HOME.dist = 68 * Math.max(1, 1.62 / W.camera.aspect); // écrans plus carrés : on recule pour voir toute l'enceinte
   if (W.view && (home || W.view.dist > W.HOME.dist)) { W.view.dist = W.HOME.dist; W.updateCamera && W.updateCamera(); }
@@ -147,8 +223,10 @@ W.updateCamera = function () {
   v.dist = clamp(v.dist, W.MIN_DIST, H.dist);
   const r = PANR * (H.dist - v.dist) / (H.dist - W.MIN_DIST);
   v.tx = clamp(v.tx, H.tx - r, H.tx + r); v.tz = clamp(v.tz, H.tz - r, H.tz + r);
-  c.position.set(v.tx + v.dist * Math.cos(v.pitch) * Math.sin(v.yaw), v.dist * Math.sin(v.pitch), v.tz + v.dist * Math.cos(v.pitch) * Math.cos(v.yaw));
-  c.lookAt(v.tx, 0, v.tz);
+  let x = v.tx, z = v.tz, d = v.dist; // fenêtre ouverte : tout le domaine, un peu plus gros, pour que les remparts dépassent des deux côtés
+  if (W.back > 0) { const k = W.back * W.back * (3 - 2 * W.back), D = H.dist / clamp(.61 * c.aspect, 1, 1.4); x += (H.tx + .5 - x) * k; z += (H.tz + .4 - z) * k; d += (D - d) * k; }
+  c.position.set(x + d * Math.cos(v.pitch) * Math.sin(v.yaw), d * Math.sin(v.pitch), z + d * Math.cos(v.pitch) * Math.cos(v.yaw));
+  c.lookAt(x, 0, z);
   c.updateMatrixWorld();
 };
 const _ray = new THREE.Raycaster(), _v2 = new THREE.Vector2();
@@ -171,10 +249,10 @@ W.toScreen = function (x, y, z) {
   return { x: (v.x + 1) / 2 * VP.w, y: (1 - v.y) / 2 * VP.h, vis: v.z < 1 };
 };
 /* mouvement doux de la caméra : W.goal = {tx, tz, dist} ; élan après un glissement : W.vel */
-W.goal = null; W.vel = { x: 0, z: 0 };
+W.goal = null; W.vel = { x: 0, z: 0 }; W.back = 0; W.backTo = 0;
 W.focus = function (x, z, dist) { W.vel.x = W.vel.z = 0; const d = dist || W.view.dist, r = PANR * (W.HOME.dist - d) / (W.HOME.dist - W.MIN_DIST); W.goal = { tx: clamp(x, W.HOME.tx - r, W.HOME.tx + r), tz: clamp(z, W.HOME.tz - r, W.HOME.tz + r), dist: d }; };
 W.camStep = function (dt) {
-  const v = W.view, g = W.goal;
+  const v = W.view, g = W.goal; if (W.back !== W.backTo) W.back = W.backTo > W.back ? Math.min(1, W.back + dt * 3.6) : Math.max(0, W.back - dt * 3.6);
   if (g) {
     const k = 1 - Math.exp(-dt * 9); v.tx += (g.tx - v.tx) * k; v.tz += (g.tz - v.tz) * k; v.dist += (g.dist - v.dist) * k;
     if (Math.abs(g.dist - v.dist) < .05 && Math.hypot(g.tx - v.tx, g.tz - v.tz) < .03) W.goal = null;
@@ -220,7 +298,7 @@ function roundBoxGeo() { // cube unité aux arêtes arrondies
   g.translate(0, 0, -(1 - 2 * b) / 2); g.computeVertexNormals(); _rbg = g; return g;
 }
 const _blkMat = {};
-function flatMat(key, rough) { if (!_blkMat[key]) _blkMat[key] = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: rough || .88 }); return _blkMat[key]; }
+function flatMat(key, rough) { if (!_blkMat[key]) (_blkMat[key] = dullMat({ color: 0xffffff, roughness: rough || .88 })).userData.own = true; return _blkMat[key]; }
 // Lot de blocs instanciés (une seule draw call)
 function Blocks() { this.l = []; }
 Blocks.prototype.add = function (x, y, z, ry, sx, sy, sz, hex) { this.l.push([x, y + sy / 2, z, ry, sx, sy, sz, hex]); };
@@ -240,6 +318,11 @@ Blocks.prototype.face = function (x0, z0, dx, dz, nx, nz, len, y0, h, rowH, dept
 };
 Blocks.prototype.build = function (parent, mat) {
   if (!this.l.length) return null;
+  if (!_soft) { // tous les blocs dans une seule géométrie colorée
+    const s = roundBoxGeo().index ? roundBoxGeo().toNonIndexed() : roundBoxGeo(), P = s.attributes.position.array, N = s.attributes.normal.array, n = P.length / 3, T = n * this.l.length, p = new Float32Array(T * 3), q = new Float32Array(T * 3), k = new Float32Array(T * 3), c = new THREE.Color(); let o = 0;
+    for (const [x, y, z, ry, sx, sy, sz, hex] of this.l) { const C_ = Math.cos(ry), S_ = Math.sin(ry); c.set(hex).convertSRGBToLinear(); for (let i = 0; i < n; i++, o += 3) { const a = P[i * 3] * sx, b = P[i * 3 + 2] * sz; p[o] = x + a * C_ + b * S_; p[o + 1] = y + P[i * 3 + 1] * sy; p[o + 2] = z - a * S_ + b * C_; let u = N[i * 3] / sx, v = N[i * 3 + 1] / sy, w = N[i * 3 + 2] / sz; const l = Math.hypot(u, v, w) || 1; u /= l; v /= l; w /= l; q[o] = u * C_ + w * S_; q[o + 1] = v; q[o + 2] = -u * S_ + w * C_; k[o] = c.r; k[o + 1] = c.g; k[o + 2] = c.b; } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(q, 3)); g.setAttribute('color', new THREE.BufferAttribute(k, 3)); mat.vertexColors = true; const m = pr(new THREE.Mesh(g, mat)); m.userData.still = true; parent.add(m); return m;
+  }
   const im = new THREE.InstancedMesh(roundBoxGeo(), mat, this.l.length); const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();
   this.l.forEach((b, i) => { e.set(0, b[3], 0); q.setFromEuler(e); M.compose(new THREE.Vector3(b[0], b[1], b[2]), q, new THREE.Vector3(b[4], b[5], b[6])); im.setMatrixAt(i, M); c.set(b[7]).convertSRGBToLinear(); im.setColorAt(i, c); });
   im.castShadow = true; im.receiveShadow = true; parent.add(im); return im;

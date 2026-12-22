@@ -38,13 +38,14 @@ UI.shopArrows = function () {
   const r = $('#shopRow'), m = r.scrollWidth - r.clientWidth; $('.sh-ar.l').hidden = r.scrollLeft < 6; $('.sh-ar.r').hidden = r.scrollLeft > m - 6;
 };
 UI.init = function () {
+  let dt_ = 0; const rel = ms => { clearTimeout(dt_); dt_ = setTimeout(() => { UI.down = false; }, ms); }; addEventListener('pointerdown', () => { clearTimeout(dt_); UI.down = true; }, true); for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => rel(500), true); addEventListener('click', () => { clearTimeout(dt_); UI.down = false; }, true);
   UI.dragScroll(); $('#shopRow').addEventListener('scroll', UI.shopArrows); addEventListener('resize', () => setTimeout(UI.shopArrows, 400));
   for (const [c, s] of [['l', -1], ['r', 1]]) $('.sh-ar.' + c).onclick = () => { const r = $('#shopRow'); r.scrollBy({ left: s * r.clientWidth * .75, behavior: 'smooth' }); };
   $('#btnBuild').onclick = () => UI.openShop();
   $('#shopRow').addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.currentTarget.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
   $('#btnProfile').onclick = () => UI.openSettings();
   $('#hdvBadge').onclick = () => select({ kind: 'bld', id: townhall().id });
-  $('#btnArmy').onclick = () => UI.openArmy(); $('#btnCollect').onclick = () => collectAll();
+  $('#btnArmy').onclick = () => UI.openArmy(); $('#btnTodo').onclick = () => UI.openTodo();
   $('#plCancel').onclick = () => { endPlace(); };
   $('#plOk').onclick = () => confirmPlace();
   // délégation : fiche + fenêtre
@@ -56,7 +57,9 @@ UI.init = function () {
     else if (a === 'closeSheet') deselect();
     else if (a === 'upgrade') { if (startUpgrade(G.sel)) UI.closeModal(); }
     else if (a === 'panel') { if (UI.open === 'shop') UI.closeShop(); if (el.dataset.k === 'res' && G.sel) deselect(); UI.openPanel(el.dataset.k); }
-    else if (a === 'goal') { if (UI.goal) UI.goal(); }
+    else if (a === 'todoTab') { UI.todoTab = el.dataset.t; UI.renderTodo(); $('#pbody').scrollTop = 0; }
+    else if (a === 'upAt') { const [k, id] = el.dataset.k.split(':'); if (startUpgrade(id ? { kind: k, id: +id } : { kind: k })) UI.pressed(el); }
+    else if (a === 'goBuild') { UI.todoTab = 'build'; if (UI.open === 'todo') { UI.renderTodo(); $('#pbody').scrollTop = 0; } else { if (G.sel) { UI.open = null; $('#modal').hidden = true; deselect(); } UI.openTodo('build'); } }
     else if (a === 'ptab') { UI.tab = el.dataset.t; UI.renderSettings(); }
     else if (a === 'finish') finishNow(G.sel);
     else if (a === 'move') { const b = getEnt(G.sel).obj; deselect(); startPlace(b.type, b.id); }
@@ -66,7 +69,7 @@ UI.init = function () {
     else if (a === 'bless') bless();
     else if (a === 'gate') { G.S.gateOpen = !G.S.gateOpen; save(); UI.refresh(); }
     else if (a === 'patrol') { startPatrol(+el.dataset.k); if (G.S.patrol && UI.open) UI.closeModal(); }
-    else if (a === 'claim') { claimLoot(); if (UI.open === 'panel') UI.closeModal(); }
+    else if (a === 'claim') { claimLoot(); if (UI.open === 'panel') UI.closeModal(); else if (UI.open === 'todo') UI.renderTodo(); }
     else if (a === 'mk') { UI.mk[el.dataset.k] = el.dataset.r; if (UI.mk.from === UI.mk.to) UI.mk[el.dataset.k === 'from' ? 'to' : 'from'] = RES.find(r => r !== el.dataset.r); UI.renderPanel(); }
     else if (a === 'trade') trade(UI.mk.from, UI.mk.to, G.S.res[UI.mk.from] * +el.dataset.p);
     else if (a === 'tab') { UI.shopTab = el.dataset.t; UI.renderShop(); }
@@ -102,8 +105,8 @@ UI.hud = function () {
   const busy = workersBusy(); $('#wk').textContent = (WORKERS - busy) + '/' + WORKERS; $('#wk').classList.toggle('busy', busy >= WORKERS);
   const pw = cityPower(); if (pw !== UI.pw) { if (UI.pw !== undefined && pw > UI.pw) { const e = $('.cp-pw'); e.classList.remove('up'); void e.offsetWidth; e.classList.add('up'); } UI.pw = pw; $('#power').textContent = pw.toLocaleString('fr-FR'); }
   const n = Object.values(S.units).reduce((a, b) => a + b, 0); $('#btnArmy').hidden = !(n || countOf('barracks')); $('#armyN').textContent = n;
-  const rd = readyStores().length; $('#btnCollect').hidden = rd < 2; $('#colN').textContent = rd;
-  UI.objective();
+  const td = UI.todoCount(); $('#todoN').hidden = !td; $('#todoN').textContent = td;
+  if (UI.open === 'todo') UI.renderTodo();
 };
 /* ressources qui jaillissent du bâtiment et filent en arc jusqu'au compteur */
 UI.flyRes = function (r, p, n) {
@@ -122,26 +125,6 @@ UI.countRes = function () {
 };
 UI.popBubble = function (id) { const e = UI.bubbles[id]; if (!e) return; delete UI.bubbles[id]; e.classList.add('pop'); e.onclick = null; setTimeout(() => e.remove(), 260); };
 UI.pulseRes = function (r) { const e = $('.rtile[data-r="' + r + '"]'); e.classList.remove('hit'); void e.offsetWidth; e.classList.add('hit'); };
-UI.objective = function () {
-  const S = G.S, lvl = hdvLevel(), has = t => S.blds.some(b => b.type === t), one = t => S.blds.find(b => b.type === t);
-  const shop = t => () => { UI.shopTab = B[t].cat; UI.openShop(); const c = $(`.bcard[data-t="${t}"]`); if (c) { $('#shopRow').scrollLeft = c.offsetLeft - 60; c.classList.add('hint'); } };
-  const see = b => () => select({ kind: 'bld', id: b.id }), up = b => () => { select({ kind: 'bld', id: b.id }); UI.openPanel('up'); };
-  let txt = '', go = null; const th = townhall(), q = one('quarry');
-  if (S.patrol && S.patrol.back) { txt = 'Ta patrouille est rentrée : récupère le butin.'; go = claimLoot; }
-  else if (!q) { txt = 'Construis ta carrière : elle est gratuite.'; go = shop('quarry'); }
-  else if (q.level < 1) { txt = 'Ta carrière est en chantier, encore quelques secondes.'; go = see(q); }
-  else if (!has('warehouse') && S.res.stone < costFor(B.warehouse, 1).stone) { txt = 'Récolte la pierre de ta carrière.'; go = () => readyStores().length ? collectAll() : see(q)(); }
-  else if (!has('warehouse')) { txt = 'Construis un entrepôt pour stocker plus de pierre.'; go = shop('warehouse'); }
-  else if (!has('barracks')) { txt = 'Construis une caserne pour loger ton armée.'; go = shop('barracks'); }
-  else {
-    const todo = lvl < 2 ? null : Object.values(B).find(d => !d.fixed && !d.decor && d.hdv <= lvl && countOf(d.id) === 0);
-    if (todo) { txt = 'Construis : ' + todo.name + '.'; go = shop(todo.id); }
-    else if (th.up) { txt = 'Ton prochain hôtel de ville est en chantier.'; go = up(th); }
-    else if (lvl < MAX_HDV) { txt = 'Prochaine étape : ' + HDV_NAMES[lvl + 1] + ' (niveau ' + (lvl + 1) + ').'; go = up(th); }
-    else { txt = 'Ton royaume est au sommet. Monte tout au niveau 12.'; go = () => UI.openShop(); }
-  }
-  UI.goal = go; if ($('#objText').textContent !== txt) $('#objText').textContent = txt; $('#objective').hidden = !!G.place || !!UI.open || !!G.sel;
-};
 UI.toast = function (msg, kind) {
   for (const q of $('#toasts').children) if (q.textContent === msg) return; // déjà affiché
   const t = document.createElement('div'); t.className = 'toast ' + (kind || ''); t.textContent = msg;
@@ -155,8 +138,8 @@ UI.floatText = function (txt, res, id) {
 };
 
 /* ---------------- barre d'actions (élément sélectionné) ---------------- */
-UI.openSheet = function (ref) { $('#sheet').hidden = false; $('#dock').classList.add('hide'); $('#objective').hidden = true; UI.renderSheet(); };
-UI.closeSheet = function () { $('#sheet').hidden = true; if (!UI.open && !G.place) { $('#dock').classList.remove('hide'); UI.objective(); } };
+UI.openSheet = function (ref) { $('#sheet').hidden = false; $('#dock').classList.add('hide'); UI.renderSheet(); };
+UI.closeSheet = function () { $('#sheet').hidden = true; if (!UI.open && !G.place) { $('#dock').classList.remove('hide'); } };
 const arrow = ico('go');
 function statRow(i, label, cur, next) { return `<div class="stat">${ico(i)}<span>${label}</span><b>${cur}</b>${next !== undefined && next !== cur ? `<em>${arrow}${next}</em>` : ''}</div>`; }
 const abtn = (act, i, label, o) => { o = o || {}; return `<button class="ab ${o.c || ''}" data-act="${act}" ${o.a || ''}><span class="ab-i">${ico(i)}${o.n ? `<i>${o.n}</i>` : ''}</span><span class="ab-t" ${o.id ? `id="${o.id}"` : ''}>${label}</span></button>`; };
@@ -169,12 +152,12 @@ UI.renderSheet = function () {
   {
     const ent = getEnt(ref); if (!ent) { deselect(); return; } const o = ent.obj, d = ent.d, L = o.level, isB = ent.kind === 'bld', info = upInfo(ent);
     name = d.id === 'townhall' ? HDV_NAMES[L] : d.name; sub = o.up && !L ? 'En construction' : 'Niveau ' + L; if (o.up) bar = upBar(o.up);
-    act = pan('info', 'info', 'Infos');
-    if (o.up) act += pan('up', 'bolt', 'Terminer', { c: 'gold' }); else if (info.reason !== 'max') act += pan('up', 'up', 'Améliorer', { c: info.ok ? 'green' : '' });
+    act = pan('info', 'info2', 'Infos');
+    if (o.up) act += pan('up', 'bolt', 'Terminer', { c: 'gold' }); else if (info.reason !== 'max') act += pan('up', 'up2', 'Améliorer', { c: info.ok ? 'green' : 'slate' });
     if (L >= 1) {
       if (d.prod) act += abtn('collect', d.prod.res, fmtNum(o.stored), { a: `data-id="${o.id}" aria-label="Récolter"`, id: 'stored', c: 'gold' });
-      if (d.trains) act += pan('train', 'helmet', 'Entraîner', { n: o.q.length || '' });
-      if (d.housing) act += abtn('army', 'sword', 'Armée');
+      if (d.trains) act += pan('train', 'helmet', 'Entraîner', { c: 'red', n: o.q.length || '' });
+      if (d.housing) act += abtn('army', 'sword', 'Armée', { c: 'red' });
       if (d.trade) act += pan('market', 'scales', 'Échanger'); if (d.bless) act += pan('bless', 'sun', 'Bénir');
     }
     if (ent.kind === 'gate') act += pan('patrol', 'map', 'Patrouille', { n: G.S.patrol && G.S.patrol.back ? '!' : '' }) + abtn('gate', 'gate', G.S.gateOpen ? 'Fermer' : 'Ouvrir');
@@ -211,10 +194,10 @@ const PANELS = {
     const ent = getEnt(G.sel); if (!ent) return null; const o = ent.obj, d = ent.d, L = o.level, th = d.id === 'townhall', nm = th ? 'Hôtel de ville' : d.name;
     if (o.up) return { t: nm, c: 'mid', h: `<div class="two">${stage(ent, o.up.to)}<div><p class="lead">${L ? 'Passage au niveau ' + o.up.to + (th ? ' : ' + HDV_NAMES[o.up.to] : '') : 'Construction en cours'}. Tes ouvriers s'en occupent.</p>${upBar(o.up)}<div class="sec">Terminer tout de suite</div><div id="fin">${needs(finishCost(ent))}</div></div></div>`, f: `<button class="btn gold" data-act="finish">${ico('bolt')}Terminer maintenant</button>` };
     const info = upInfo(ent); if (info.reason === 'max') return PANELS.info();
-    const lock = info.reason === 'hdv', u = th ? unlocksAt(L + 1) : null, un = u ? [...u.blds.map(x => [W.thumb(x.id, 1), x.name]), ...u.units.map(x => [W.unitThumb(x.id), x.name])] : [];
+    const lock = info.reason === 'hdv', miss = info.reason === 'build' ? hdvMissing() : [], mn = missingN(), u = th ? unlocksAt(L + 1) : null, un = u ? [...u.blds.map(x => [W.thumb(x.id, 1), x.name]), ...u.units.map(x => [W.unitThumb(x.id), x.name])] : [];
     const pics = ent.kind === 'bld' ? `<div class="evo">${stage(ent, L, 'old')}<span class="evo-a">${arrow}</span>${stage(ent, L + 1, 'new')}</div>` : stage(ent, L + 1, 'new');
-    return { t: th ? 'Hôtel de ville : ' + HDV_NAMES[L + 1] : nm + ' : niveau ' + (L + 1), c: 'mid', h: `<div class="two up">${pics}<div><div class="stats one">${statList(ent).map(s => statRow(...s)).join('')}</div></div></div>${un.length ? `<div class="sec">Débloque</div><div class="unl">${un.map(x => `<span><img alt="" src="${x[0]}">${x[1]}</span>`).join('')}</div>` : ''}`,
-      f: lock ? `<p class="why">${ico('lock')}Il faut d'abord l'hôtel de ville au niveau ${info.next}.</p>` : `${needs(info.cost)}<button class="btn green ${info.ok ? '' : 'off'}" id="upBtn" data-act="upgrade"><span class="bt">Améliorer</span><small>${ico('clock')}${fmtTime(info.dur)}</small></button>` };
+    return { t: th ? 'Hôtel de ville : ' + HDV_NAMES[L + 1] : nm + ' : niveau ' + (L + 1), c: 'mid', h: `<div class="two up">${pics}<div><div class="stats one">${statList(ent).map(s => statRow(...s)).join('')}</div>${miss.length ? `<div class="sec">À construire d'abord</div><div class="unl">${miss.map(m => `<span><img alt="" src="${W.thumb(m.d.id, 1)}">${m.d.name} ${m.have}/${m.need}</span>`).join('')}</div>` : ''}</div></div>${un.length ? `<div class="sec">Débloque</div><div class="unl">${un.map(x => `<span><img alt="" src="${x[0]}">${x[1]}</span>`).join('')}</div>` : ''}`,
+      f: lock ? `<p class="why">${ico('lock')}Il faut d'abord l'hôtel de ville au niveau ${info.next}.</p>` : miss.length ? `<p class="why">${ico('lock')}Encore ${mn} bâtiment${mn > 1 ? 's' : ''} à construire avant d'améliorer.</p><button class="btn green" data-act="goBuild">${ico('hammer')}Construire</button>` : `${needs(info.cost)}<button class="btn green ${info.ok ? '' : 'off'}" id="upBtn" data-act="upgrade"><span class="bt">Améliorer</span><small>${ico('clock')}${fmtTime(info.dur)}</small></button>` };
   },
   train() {
     const ent = getEnt(G.sel); if (!ent || !ent.d.trains) return null; const o = ent.obj, U = UNITS[ent.d.trains], L = Math.max(1, o.level), h = housing();
@@ -231,7 +214,7 @@ const PANELS = {
   }
 };
 UI.openPanel = function (k) {
-  const p = PANELS[k](); if (!p) return; UI.P = k; UI.setModal(p.t, p.h, 'panel', p.f); $('#panel').classList.add(p.c); UI.fillGal();
+  const p = PANELS[k](); if (!p) return; UI.P = k; UI.setModal(p.t, p.h, 'panel', p.f); UI.asWin(p.c === 'small' ? 'fit' : p.c); UI.fillGal();
   const n = $('.gal .now'); if (n) n.parentNode.scrollLeft = n.offsetLeft - n.parentNode.clientWidth / 2 + 50;
 };
 UI.renderPanel = function () { // remplace le contenu sans perdre le défilement
@@ -276,22 +259,25 @@ UI.tickSheet = function () {
 };
 
 /* ---------------- fenêtres ---------------- */
+// fenêtre centrée devant le domaine, qui reste visible dans l'ombre des deux côtés
+UI.asWin = function (c) { $('#panel').classList.add('small', 'win'); if (c) $('#panel').classList.add(c); UI.win = true; W.backTo = 1; };
+UI.noWin = function () { UI.win = false; W.backTo = 0; };
 UI.setModal = function (title, html, id, foot) {
   if (UI.open === 'army' && id !== 'army') UI.armyStop();
-  $('#shop').hidden = true; UI.open = id; $('#modal').hidden = false; $('#panel').className = 'panel';
+  $('#shop').hidden = true; UI.open = id; UI.noWin(); $('#modal').hidden = false; $('#panel').className = 'panel';
   $('#panel').innerHTML = `<div class="p-head"><h2>${title}</h2></div><button class="xbtn" data-act="closeModal" aria-label="Fermer">${ico('x')}</button><div class="p-body" id="pbody">${html}</div><div class="p-foot" id="pfoot" ${foot ? '' : 'hidden'}>${foot || ''}</div>`;
-  $('#dock').classList.add('hide'); $('#sheet').hidden = true; $('#objective').hidden = true;
+  $('#dock').classList.add('hide'); $('#sheet').hidden = true;
 };
 UI.closeModal = function () {
   if (UI.open === 'army') UI.armyStop();
-  UI.open = null; $('#modal').hidden = true;
+  UI.open = null; UI.noWin(); $('#modal').hidden = true;
   if (G.sel && !G.place) { UI.openSheet(G.sel); } else if (!G.place) $('#dock').classList.remove('hide');
   UI.hud();
 };
 UI.closeAll = function () {
   if (UI.open === 'army') UI.armyStop();
   $('#shop').hidden = true;
-  UI.open = null; $('#modal').hidden = true; $('#sheet').hidden = true; $('#dock').classList.remove('hide'); G.sel = null;
+  UI.open = null; UI.noWin(); $('#modal').hidden = true; $('#sheet').hidden = true; $('#dock').classList.remove('hide'); G.sel = null;
   clearMark();
 };
 
@@ -314,7 +300,7 @@ function shopState(d) {
 }
 UI.openShop = function () {
   if (G.sel) deselect();
-  UI.open = 'shop'; $('#shop').hidden = false; $('#dock').classList.add('hide'); $('#objective').hidden = true;
+  UI.open = 'shop'; $('#shop').hidden = false; $('#dock').classList.add('hide');
   // ouvre sur le premier onglet où il reste quelque chose à construire
   const avail = c => Object.values(B).some(d => d.cat === c && !d.fixed && shopState(d).ok);
   if (!avail(UI.shopTab)) { const c = CATS.find(c => avail(c.id)); if (c) UI.shopTab = c.id; }
@@ -383,10 +369,9 @@ UI.renderArmy = function (first) {
     <p class="lead">${U.desc}</p>
     <div class="stats">${statRow('heart', 'Vie', unitStat(U, 'hp', tb))}${statRow('sword', 'Dégâts', unitStat(U, 'dmg', tb))}${statRow('flag', 'Portée', U.range)}${statRow('go', 'Vitesse', U.speed)}${statRow('people', 'Places', U.space)}${statRow('hourglass', 'Durée', fmtTime(trainTime(U)))}</div>
     ${locked ? `<p class="why">${ico('lock')}Débloqué à l'hôtel de ville niveau ${U.hdv}.</p>` : !best ? `<p class="why">Il faut d'abord construire : ${B[U.bld].name}.</p><div class="cta"><button class="btn green" data-act="openShop">${ico('hammer')}Construire</button></div>`
-      : `<div class="cta">${chips(U.cost)}<button class="btn green" data-act="train" data-id="${best.id}" data-u="${sel}">Entraîner</button><button class="btn green x5" data-act="train" data-n="5" data-id="${best.id}" data-u="${sel}">× 5</button></div>${wait ? `<p class="note">${wait} en formation.</p>` : ''}`}
-    <div class="sec">Patrouille</div>${UI.patrolHtml()}`;
-  if (first) UI.setModal('Armée', `<div class="army2"><div class="a-left"><div class="stage" id="stage"><div class="cap"><h3></h3><small></small></div></div><div class="utabs"></div></div><div id="armyR"></div></div>`, 'army');
-  $('#panel .utabs').innerHTML = tabs; $('#armyR').innerHTML = right; $('#stage h3').textContent = U.name; $('#stage small').textContent = U.sub;
+      : `<div class="cta">${chips(U.cost)}<button class="btn green" data-act="train" data-id="${best.id}" data-u="${sel}">Entraîner</button><button class="btn green x5" data-act="train" data-n="5" data-id="${best.id}" data-u="${sel}">× 5</button></div>${wait ? `<p class="note">${wait} en formation.</p>` : ''}`}`;
+  if (first) UI.setModal('Armée', `<div class="army2"><div class="a-left"><div class="stage" id="stage"><div class="cap"><h3></h3><small></small></div></div><div class="utabs"></div></div><div id="armyR"></div></div><div id="armyP"></div>`, 'army'), UI.asWin('wide');
+  $('#panel .utabs').innerHTML = tabs; $('#armyR').innerHTML = right; $('#armyP').innerHTML = `<div class="sec">Patrouille</div>${UI.patrolHtml()}`; $('#stage h3').textContent = U.name; $('#stage small').textContent = U.sub;
   if (first || UI.armyType !== sel) UI.armyStart(sel); // le modèle 3D n'est refait que si l'on change de troupe
 };
 UI.armyStart = function (type) {
@@ -464,16 +449,64 @@ UI.renderSettings = function (first) {
   const lvl = hdvLevel(); const nb = G.S.blds.filter(b => b.level >= 1).length; const tot = Object.values(G.S.units).reduce((a, b) => a + b, 0);
   const tile = (i, v, l) => `<div class="tile">${ico(i)}<b>${v}</b><small>${l}</small></div>`, T = UI.tab;
   const body = T === 'dom' ? `<div class="who"><div class="who-a">${avatarSvg(rankOf(), '_2')}</div><div><h3>${UI.account() ? escT(UI.account().name) : HDV_NAMES[lvl]}</h3><p>${UI.account() ? HDV_NAMES[lvl] + ', h' : 'H'}ôtel de ville niveau ${lvl} sur ${MAX_HDV}</p><p class="rk"><b>${rankOf()} reset${rankOf() > 1 ? 's' : ''}</b>${rankOf() ? `<b class="r${rankOf()}">Empereur ${RANKS[rankOf()].n}</b>` : ''}<b>Vitesse ${fmtMul(rankMul())}</b></p><div class="pips">${Array.from({ length: MAX_HDV }, (_, k) => `<i class="${k < lvl ? 'on' : ''}"></i>`).join('')}</div></div></div>
-      <div class="tiles">${tile('shield', cityPower().toLocaleString('fr-FR'), 'Puissance')}${tile('castle', nb, 'Bâtiments')}${tile('helmet', tot, 'Troupes')}${tile('wall', G.S.walls.level, 'Niveau des remparts')}${tile('gate', G.S.gate.level, 'Niveau de la porte')}${tile('worker', WORKERS, 'Ouvriers')}</div>`
-    : T === 'help' ? `<div class="helps">${[['castle', 'Zoomer', 'Pince avec deux doigts, ou utilise la molette.'], ['move', 'Se déplacer', 'Une fois zoomé, glisse un doigt sur le terrain.'], ['chest', 'Récolter', 'Touche une bulle, ou le bouton Récolter pour tout prendre.'], ['up', 'Améliorer', 'Touche un bâtiment, les remparts ou la porte.'], ['helmet', 'Entraîner', 'Touche la bulle Zzz d\'un bâtiment militaire pour former des troupes.'], ['map', 'Patrouiller', 'Touche la porte pour envoyer ton armée chercher du butin.']].map(x => `<div>${ico(x[0])}<span><b>${x[1]}</b>${x[2]}</span></div>`).join('')}</div>`
+      <div class="tiles">${tile('shield', cityPower().toLocaleString('fr-FR'), 'Puissance')}${tile('castle', nb, 'Bâtiments')}${tile('helmet', tot, 'Troupes')}${tile('wall', 'Niv. ' + G.S.walls.level, 'Remparts')}${tile('gate', 'Niv. ' + G.S.gate.level, 'Porte')}${tile('worker', WORKERS, 'Ouvriers')}</div>`
+    : T === 'help' ? `<div class="helps">${[['move', 'Se déplacer', 'Pince avec deux doigts pour zoomer, puis glisse un doigt sur le terrain.'], ['chest', 'Récolter', 'Touche le blé, le bois, la pierre ou l\'or au-dessus des bâtiments.'], ['up', 'Améliorer', 'Le bouton Améliorer, en bas à droite, montre tout ce que tu peux faire.'], ['castle', 'Hôtel de ville', 'Pour le monter, construis d\'abord tous les bâtiments qu\'il propose.'], ['helmet', 'Entraîner', 'Touche la bulle Zzz d\'un bâtiment militaire pour former des troupes.'], ['map', 'Patrouiller', 'Touche la porte pour envoyer ton armée chercher du butin.']].map(x => `<div>${ico(x[0])}<span><b>${x[1]}</b>${x[2]}</span></div>`).join('')}</div>`
     : `${UI.accountRow()}${UI.screenRow()}${UI.resetRow()}`;
   const html = `<div class="seg s3">${[['dom', 'castle', 'Domaine'], ['help', 'info', 'Aide'], ['opt', 'gear', 'Paramètres']].map(x => `<button class="${T === x[0] ? 'on' : ''}" data-act="ptab" data-t="${x[0]}">${ico(x[1])}${x[2]}</button>`).join('')}</div>${body}`;
-  if (first) { UI.setModal('Profil', html, 'settings'); $('#panel').classList.add('mid'); } else $('#pbody').innerHTML = html;
+  if (first) { UI.setModal('Profil', html, 'settings'); UI.asWin('tabs'); } else $('#pbody').innerHTML = html;
+};
+
+/* ---------------- tout ce que l'on peut faire : améliorer, construire, entraîner ---------------- */
+UI.todoUps = function () { // l'hôtel de ville en tête, puis ce qui est possible tout de suite, puis le moins cher
+  const L = [...G.S.blds.map(b => ({ kind: 'bld', id: b.id })), { kind: 'walls' }, { kind: 'gate' }].map(ref => { const e = getEnt(ref), i = upInfo(e); return { ref, e, i, th: e.d.id === 'townhall', sum: Object.values(i.cost).reduce((a, b) => a + b, 0) }; }).filter(x => !['busy', 'max', 'hdv'].includes(x.i.reason));
+  return L.sort((a, b) => b.th - a.th || canAfford(b.i.cost) - canAfford(a.i.cost) || a.sum - b.sum);
+};
+UI.todoBuilds = () => Object.values(B).filter(d => !d.fixed).map(d => ({ d, st: shopState(d) })).filter(x => !x.st.locked && !x.st.full).sort((a, b) => b.st.ok - a.st.ok || a.d.hdv - b.d.hdv || a.d.c - b.d.c);
+UI.todoTrain = () => Object.values(UNITS).map(U => ({ U, b: G.S.blds.filter(b => b.type === U.bld && b.level >= 1).sort((a, b) => a.q.length - b.q.length)[0] })).filter(x => x.b);
+UI.todoCount = function () { return workersBusy() >= WORKERS ? 0 : UI.todoUps().filter(x => x.i.ok).length + UI.todoBuilds().filter(x => x.st.ok).length; };
+UI.pressed = el => { const r = el.closest('.td'); if (r) r.classList.add('go'); };
+UI.openTodo = function (tab) {
+  if (G.sel) deselect(); const n = UI.todoUps().some(x => x.i.ok), c = UI.todoBuilds();
+  UI.todoTab = tab || (!n && c.some(x => x.st.ok) || !UI.todoUps().length ? 'build' : 'up'); UI._td = ''; UI.renderTodo(true);
+};
+UI.renderTodo = function (first) {
+  if (!first && (UI.open !== 'todo' || UI.down)) return; // jamais pendant un appui : le bouton changerait sous le doigt
+  const T = UI.todoTab, ups = UI.todoUps(), bl = UI.todoBuilds(), tr = UI.todoTrain(), busy = workersBusy() >= WORKERS, h = housing(), run = allUps(), P = G.S.patrol;
+  const pic = (t, l, i) => t ? (W.thumbCached(t, l) ? `<img alt="" src="${W.thumbCached(t, l)}">` : `<span class="ph" data-th="${t}" data-lv="${l}"></span>`) : ico(i);
+  const row = (p, name, sub, cost, btn, cls) => `<div class="td ${cls || ''}"><span class="td-p">${p}</span><span class="td-n"><b>${name}</b><small>${sub}</small></span>${cost}${btn}</div>`;
+  const btn = (ok, act, txt, dur) => `<button class="btn ${ok ? 'green' : 'off'}" ${act}><span class="bt">${txt}</span>${dur ? `<small>${ico('clock')}${dur}</small>` : ''}</button>`;
+  const key = r => r.kind + (r.id ? ':' + r.id : '');
+  let h_ = '';
+  if (P && P.back) h_ += row(ico('chest'), 'Patrouille rentrée', 'Le butin t\'attend', chipsPlain(P.loot), btn(true, 'data-act="claim"', 'Prendre'));
+  for (const u of run) { const e = getEnt(u.kind === 'bld' ? { kind: 'bld', id: u.id } : { kind: u.kind }); h_ += `<div class="td run" data-run="${key(u)}"><span class="td-p">${pic(u.kind === 'bld' && e.d.id, Math.max(1, e.obj.level), u.kind === 'walls' ? 'wall' : 'gate')}</span><span class="td-n"><b>${e.d.name}</b><small>${e.obj.level ? 'Passage au niveau ' + e.obj.up.to : 'En construction'}</small></span><div class="progress"><span></span><b></b></div></div>`; }
+  if (T !== 'train' && busy) h_ += `<p class="td-w">${ico('worker')}Tes ${WORKERS} ouvriers sont occupés : attends la fin d'un chantier.</p>`;
+  if (T === 'up') {
+    h_ += ups.map(x => { const L = x.e.obj.level, t = x.ref.kind === 'bld' && x.e.d.id, p = pic(t, Math.max(1, L), x.ref.kind === 'walls' ? 'wall' : 'gate'), m = x.i.reason === 'build' ? missingN() : 0;
+      return m ? row(p, x.e.d.name, `Construis d'abord ${m} bâtiment${m > 1 ? 's' : ''}`, '', `<button class="btn" data-act="goBuild"><span class="bt">Voir</span></button>`, 'th')
+        : row(p, x.e.d.name, `Niveau ${L} ${ico('go')} ${x.i.next}`, chips(x.i.cost), btn(x.i.ok, `data-act="upAt" data-k="${key(x.ref)}"`, 'Améliorer', fmtTime(x.i.dur)), x.th ? 'th' : ''); }).join('');
+    if (ups.length === 1 && ups[0].th && hdvLevel() < MAX_HDV) h_ += '<p class="td-e">Tout le reste est au maximum pour ce niveau d\'hôtel de ville.</p>';
+    if (!ups.length) h_ += `<p class="td-e">Rien à améliorer pour l'instant. ${bl.length ? 'Regarde ce que tu peux construire.' : ''}</p>`;
+  } else if (T === 'build') {
+    h_ += bl.map(x => row(pic(x.d.id, 1), x.d.name, `${x.st.have}/${x.st.max} · ${roleOf(x.d).t}`, chips(x.st.cost), btn(x.st.ok && !busy, `data-act="place" data-t="${x.d.id}"`, 'Construire', fmtTime(durFor(x.d, 1))))).join('');
+    if (!bl.length) h_ += `<p class="td-e">Tout est construit. ${hdvLevel() < MAX_HDV ? 'Améliore l\'hôtel de ville pour débloquer la suite.' : ''}</p>`;
+  } else {
+    h_ += tr.length ? `<div class="house">${ico('people')}<div class="progress"><span style="width:${h.cap ? Math.min(100, h.used / h.cap * 100) : 0}%"></span><b>${h.used} / ${h.cap} places</b></div></div>` : '';
+    h_ += tr.map(x => { const ok = canAfford(x.U.cost) && h.used + x.U.space <= h.cap && x.b.q.length < QMAX, a = `data-act="train" data-id="${x.b.id}" data-u="${x.U.id}"`; return row(`<img alt="" src="${W.unitThumb(x.U.id)}">`, x.U.name, `${G.S.units[x.U.id]} en service${x.b.q.length ? ' · ' + x.b.q.length + ' en formation' : ''}`, chips(x.U.cost), btn(ok, a, 'Entraîner', fmtTime(trainTime(x.U))) + btn(ok, a + ' data-n="5"', '× 5')); }).join('');
+    if (!tr.length) h_ += `<p class="td-e">Construis d'abord un bâtiment militaire, comme l'académie de chevalerie.</p>`;
+  }
+  const nU = busy ? 0 : ups.filter(x => x.i.ok).length, nB = busy ? 0 : bl.filter(x => x.st.ok).length;
+  const html = `<div class="seg s3">${[['up', 'up', 'Améliorer', nU], ['build', 'hammer', 'Construire', nB], ['train', 'helmet', 'Entraîner', 0]].map(x => `<button class="${T === x[0] ? 'on' : ''}" data-act="todoTab" data-t="${x[0]}">${ico(x[1])}${x[2]}${x[3] ? `<i>${x[3]}</i>` : ''}</button>`).join('')}</div><div class="tds">${h_}</div>`;
+  if (first) { UI.setModal('À faire', '', 'todo'); UI.asWin('tabs'); }
+  if (first || UI._td !== html) { UI._td = html; $('#pbody').innerHTML = html; UI.todoThumbs(); }
+  for (const e of $$('#pbody [data-run]')) { const [k, id] = e.dataset.run.split(':'), en = getEnt(id ? { kind: k, id: +id } : { kind: k }); if (en && en.obj.up) { e.querySelector('.progress > span').style.width = upPct(en.obj.up); e.querySelector('.progress > b').textContent = upLeft(en.obj.up); } }
+};
+UI.todoThumbs = function () { // une vignette par image pour ne jamais bloquer l'écran
+  cancelAnimationFrame(UI._tt); const step = () => { const e = UI.open === 'todo' && $('#pbody .ph[data-th]'); if (!e) return; const im = new Image(); im.alt = ''; im.src = W.thumb(e.dataset.th, +e.dataset.lv); e.replaceWith(im); UI._tt = requestAnimationFrame(step); }; UI._tt = requestAnimationFrame(step);
 };
 
 /* barre de placement */
-UI.showPlaceBar = function () { $('#placebar').hidden = false; $('#dock').classList.add('hide'); $('#objective').hidden = true; UI.updatePlaceBar(); };
-UI.hidePlaceBar = function () { $('#placebar').hidden = true; $('#dock').classList.remove('hide'); UI.objective(); };
+UI.showPlaceBar = function () { $('#placebar').hidden = false; $('#dock').classList.add('hide'); UI.updatePlaceBar(); };
+UI.hidePlaceBar = function () { $('#placebar').hidden = true; $('#dock').classList.remove('hide'); };
 UI.updatePlaceBar = function () {
   const p = G.place; if (!p) return;
   const cost = p.moving ? {} : costFor(p.d, 1);
@@ -483,6 +516,14 @@ UI.updatePlaceBar = function () {
 };
 
 /* ---------------- étiquettes (chrono + bulles) ---------------- */
+/* position au pixel près, sans refaire la mise en page */
+const _tr = window.CSS && CSS.supports && CSS.supports('translate', '1px 1px');
+function txt_(el, q, t) { if (el._x === t) return; el._x = t; el.querySelector(q).textContent = t; }
+function place_(el, p) {
+  const v = p.vis && p.x > -120 && p.y > -120 && p.x < VP.w + 120 && p.y < VP.h + 160; if (el._v !== v) { el._v = v; el.style.display = v ? '' : 'none'; } if (!v) return;
+  const t = _tr ? p.x.toFixed(1) + 'px ' + p.y.toFixed(1) + 'px' : p.x.toFixed(1) + ',' + p.y.toFixed(1); if (el._p === t) return; el._p = t;
+  if (_tr) el.style.translate = t; else { el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; }
+}
 UI.updateLabels = function () {
   UI.countRes(); { const z = ((1 - .3 * clamp((W.view.dist - 34) / (W.HOME.dist - 34), 0, 1)) * Math.max(.78, VP.s)).toFixed(2); if (z !== UI.lz) { UI.lz = z; $('#labels').style.setProperty('--z', z); } }
   const box = $('#labels'); const now = Date.now(); const seen = new Set();
@@ -494,8 +535,8 @@ UI.updateLabels = function () {
     let x, y, z;
     if (u.kind === 'bld') { const h = G.hold[u.id]; if (!h) continue; x = h.position.x; z = h.position.z; y = (h.userData.scaf && h.userData.scaf.visible ? h.userData.scaf.userData.top : 2.6) + .5; }
     else if (u.kind === 'walls') { [x, z] = sideXZ(6, 0, 0); y = (W.wallH || 3) + 1.2; } else { x = 0; z = WC; y = 4.6; }
-    const p = W.toScreen(x, y, z); el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; el.style.display = p.vis ? '' : 'none';
-    const o = u.obj; el.querySelector('.tt').textContent = fmtLeft((o.up.end - now) / 1000);
+    const p = W.toScreen(x, y, z); place_(el, p);
+    const o = u.obj; txt_(el, '.tt', fmtLeft((o.up.end - now) / 1000));
     el.querySelector('.tb > span').style.width = ((1 - (o.up.end - now) / (o.up.total * 1000)) * 100).toFixed(1) + '%';
   }
   // progression de l'entraînement au-dessus du bâtiment
@@ -503,14 +544,14 @@ UI.updateLabels = function () {
     if (!b.q || !b.q.length || b.up) continue; const h = G.hold[b.id], key = 'q' + b.id; if (!h || !h.visible) continue; seen.add(key); let el = UI.labels[key]; const q = b.q[0];
     if (!el) { el = UI.labels[key] = document.createElement('div'); el.className = 'wl train-l'; el.innerHTML = '<span class="tq"></span><div class="tb"><span></span></div>'; box.appendChild(el); }
     const tx = UNITS[q.u].name + (b.q.length > 1 ? ' ×' + b.q.length : ''); if (el._t !== tx) { el._t = tx; el.querySelector('.tq').innerHTML = ico('helmet') + tx; }
-    const p = W.toScreen(h.position.x, 3.2, h.position.z); el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; el.style.display = p.vis ? '' : 'none';
+    const p = W.toScreen(h.position.x, 3.2, h.position.z); place_(el, p);
     el.querySelector('.tb > span').style.width = (100 - Math.max(0, (q.end - now) / 1000) / (q.s || UNITS[q.u].time) * 100).toFixed(1) + '%';
   }
   // cour d'entraînement : « prêt » quand la troupe est formée, « Zzz » quand personne ne s'entraîne
   for (const b of G.S.blds) {
     if (!B[b.type].trains || b.level < 1 || b.up || b.q.length || G.place && G.place.moving === b.id || G.sel && G.sel.id === b.id) continue; const h = G.hold[b.id]; if (!h) continue; const rd = !!b.ready, key = (rd ? 'r' : 'z') + b.id; seen.add(key); let el = UI.labels[key];
     if (!el) { el = UI.labels[key] = document.createElement('button'); el.className = rd ? 'idle ready' : 'idle'; el.setAttribute('aria-label', rd ? 'Troupe prête' : 'Au repos : entraîner'); el.innerHTML = rd ? ico('check') : '<i>Z</i><i>z</i><i>z</i>'; el.onpointerdown = ev => ev.stopPropagation(); el.onclick = ev => { ev.stopPropagation(); if (b.ready) { b.ready = 0; save(); return; } select({ kind: 'bld', id: b.id }); UI.openPanel('train'); }; box.appendChild(el); }
-    const p = W.toScreen(h.position.x, 2.5, h.position.z - .6); el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; el.style.display = p.vis ? '' : 'none';
+    const p = W.toScreen(h.position.x, 2.5, h.position.z - .6); place_(el, p);
   }
   // patrouille : compte à rebours puis coffre de butin à la porte
   const pt = G.S.patrol;
@@ -520,7 +561,7 @@ UI.updateLabels = function () {
       el = UI.labels[key] = document.createElement(pt.back ? 'button' : 'div'); el.className = pt.back ? 'bubble chest' : 'wl train-l'; box.appendChild(el);
       if (pt.back) { el.innerHTML = ico('chest'); el.setAttribute('aria-label', 'Récupérer le butin'); el.onclick = ev => { ev.stopPropagation(); claimLoot(); }; } else el.innerHTML = `<span class="tq">${ico('map')}<span class="tt"></span></span>`;
     }
-    const p = W.toScreen(0, G.S.gate.up ? 7.4 : 5.4, WC); el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; if (!pt.back) el.querySelector('.tt').textContent = 'Patrouille ' + fmtLeft((pt.end - now) / 1000);
+    const p = W.toScreen(0, G.S.gate.up ? 7.4 : 5.4, WC); place_(el, p); if (!pt.back) txt_(el, '.tt', 'Patrouille ' + fmtLeft((pt.end - now) / 1000));
   }
   for (const k in UI.labels) if (!seen.has(k)) { UI.labels[k].remove(); delete UI.labels[k]; }
   // bulles de récolte
@@ -531,8 +572,8 @@ UI.updateLabels = function () {
     bseen.add(b.id); const h = G.hold[b.id]; if (!h) continue;
     let el = UI.bubbles[b.id];
     if (!el) { el = UI.bubbles[b.id] = document.createElement('button'); el.className = 'bubble'; el.setAttribute('aria-label', 'Récolter'); el.innerHTML = ico(d.prod.res); el.onpointerdown = ev => ev.stopPropagation(); el.onclick = ev => { ev.stopPropagation(); collectType(b.id); }; box.appendChild(el); }
-    const p = W.toScreen(h.position.x, 2.7, h.position.z); el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; el.style.display = p.vis ? '' : 'none';
-    if (b.up || (G.place && G.place.moving === b.id)) el.style.display = 'none'; el.classList.toggle('full', G.S.res[d.prod.res] >= capacity(d.prod.res) - 1);
+    const p = W.toScreen(h.position.x, 2.7, h.position.z); if (b.up || (G.place && G.place.moving === b.id)) p.vis = false; place_(el, p);
+    el.classList.toggle('full', G.S.res[d.prod.res] >= capacity(d.prod.res) - 1);
   }
   for (const k in UI.bubbles) if (!bseen.has(+k)) { UI.bubbles[k].remove(); delete UI.bubbles[k]; }
 };
