@@ -330,7 +330,7 @@ function accReload() { // la vraie partie est dans le stockage : on la recharge 
 function canSave() {
   if (_resetting || ACC.frozen) return false; const u = accUid(); if (u !== ACC.uid) { accReload(); return false; } // connexion ou déconnexion en cours de partie
   if (!u) return true;
-  if (!ACC.synced) { const e = document.querySelector('#tim-acc .d'); ACC.synced = !!e && /\b(ok|err|nodb|big)\b/.test(e.className); if (!ACC.synced) return false; }
+  if (!ACC.synced) { const e = document.querySelector('#tim-acc .d'); ACC.synced = !!e && /\b(ok|err|nodb|big)\b/.test(e.className); if (!ACC.synced) return false; ACC.offStart = /\berr\b/.test(e.className); }
   if (localStorage.getItem(SAVE_KEY) !== ACC.raw) { accReload(); return false; }
   if (!ACC.checked) { // la copie de cet appareil est plus avancée : on la reprend sans rien demander
     ACC.checked = true; const k = readBak(); if (k && ahead(k, G.S)) { ACC.frozen = true; localStorage.setItem(SAVE_KEY, localStorage.getItem(bakKey(u))); location.reload(); return false; }
@@ -345,16 +345,28 @@ function accStart() {
   const cloud = () => { const b = document.querySelector('[data-c="cloud"]'); if (b) b.click(); }; new MutationObserver(cloud).observe(document.body, { childList: true }); cloud();
   const t = setInterval(() => { const ok = canSave(); if (ok || !ACC.frozen && Date.now() - t0 > 12000) { v.remove(); clearInterval(t); } }, 100);
 }
-/* le serveur refait les comptes de chaque partie envoyée. S'il la refuse vraiment, on reprend la dernière partie valide */
+/* le serveur refait les comptes de chaque partie envoyée. S'il la refuse vraiment, on reprend la dernière partie valide.
+   Après du jeu sans internet, il lui faut autant de temps pour tout accepter : d'ici là on garde la partie du téléphone */
+const offKey = () => 'rempart-horsligne-' + ACC.uid; // d : début de la coupure, u : jusqu'à quand on laisse le serveur rattraper
+function offRead() { try { return JSON.parse(localStorage.getItem(offKey())) || {}; } catch (e) { return {}; } }
+function offWrite(o) { try { localStorage.setItem(offKey(), JSON.stringify(o)); } catch (e) { } }
+const calm = () => !UI.open && !G.place && !G.sel && !document.hidden;
 function accWatch() {
-  const key = 'rempart-reprise', t = setInterval(async () => {
-    if (document.hidden || ACC.frozen || _resetting || !ACC.uid || accUid() !== ACC.uid || !window.TimAccount.rpc) return; let r; try { r = await window.TimAccount.rpc('cs_etat'); } catch (e) { return; }
-    if (r && r.status === 404) { clearInterval(t); return; } const j = r && r.ok && r.j; if (!j || !(j.refus >= 3) || j.manque !== null && j.manque !== undefined && j.manque < 3600) return; // petit écart (réseau coupé) : ça se rattrape tout seul
+  const key = 'rempart-reprise', back = 'rempart-retour-reseau'; let busy = false, gone = false;
+  const look = async () => {
+    if (busy || gone || document.hidden || ACC.frozen || _resetting || !ACC.uid || accUid() !== ACC.uid || !window.TimAccount.rpc) return; let r = null; busy = true; try { r = await window.TimAccount.rpc('cs_etat'); } catch (e) { } busy = false;
+    const o = offRead(), now = Date.now(); if (!r || r.status >= 500) { if (!o.d) offWrite({ d: now, u: o.u || 0 }); return; }
+    if (o.d) { o.u = Math.max(o.u || 0, now + 2 * clamp(now - o.d, 0, 6048e5) + 288e5); offWrite({ u: o.u }); }
+    // lancé sans internet : on recharge une fois, au calme, pour renvoyer la partie
+    if (ACC.offStart && now - (+sessionStorage.getItem(back) || 0) > 6e5) { if (!calm()) { setTimeout(look, 4000); return; } save(); if (ACC.frozen) return; sessionStorage.setItem(back, String(now)); ACC.frozen = true; location.reload(); return; }
+    if (r.status === 404) { if (!ACC.offStart) gone = true; return; } const j = r.ok && r.j; ACC.late = !!(j && j.refus && now < (o.u || 0));
+    if (!j || !(j.refus >= 3) || now < (o.u || 0) || j.manque !== null && j.manque !== undefined && j.manque < 3600) return; // petit écart (réseau coupé) : ça se rattrape tout seul
     try {
-      if (Date.now() - (+localStorage.getItem(key) || 0) < 6e5 || ACC.frozen || accUid() !== ACC.uid) return; const raw = j.partie || JSON.stringify(newState()); if (!JSON.parse(raw).blds) return;
-      ACC.frozen = true; localStorage.setItem(key, String(Date.now())); localStorage.setItem('rempart-refus-' + ACC.uid, JSON.stringify(G.S)); localStorage.setItem(bakKey(ACC.uid), raw); localStorage.setItem(SAVE_KEY, raw); location.reload();
+      if (now - (+localStorage.getItem(key) || 0) < 6e5 || ACC.frozen || accUid() !== ACC.uid) return; const raw = j.partie || JSON.stringify(newState()); if (!JSON.parse(raw).blds) return;
+      ACC.frozen = true; localStorage.setItem(key, String(now)); localStorage.setItem('rempart-refus-' + ACC.uid, JSON.stringify(G.S)); localStorage.setItem(bakKey(ACC.uid), raw); localStorage.setItem(SAVE_KEY, raw); location.reload();
     } catch (e) { }
-  }, 30000);
+  };
+  setInterval(look, 30000); addEventListener('online', () => setTimeout(look, 1500));
 }
 function save() {
   if (!canSave()) return;

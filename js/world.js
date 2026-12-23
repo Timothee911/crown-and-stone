@@ -330,9 +330,13 @@ Blocks.prototype.build = function (parent, mat) {
 /* ce que chaque niveau apporte aux remparts et à la porte (tout se cumule) */
 const WALL_LOOK = L => ({
   cut: L >= 4, white: L >= 7, royal: L >= 10,                       // moellons bruts, pierre taillée, pierre claire, liserés d'or
-  cloth: L >= 2, posts: L >= 3, roofs: L >= 5, archer: L >= 6, shields: L >= 8, lamps: L >= 9, gold: L >= 10, gems: L >= 11, crown: L >= 12
+  cloth: L >= 2, posts: L >= 3, roofs: L >= 5, archer: L >= 6, shields: L >= 8, lamps: L >= 9, gold: L >= 10, gems: L >= 11, crown: L >= 12,
+  rich: L >= 13, inlay: L >= 14, star: L >= 15                      // merlons coiffés d'or, frise bleue et or, toits violets et cristaux
 });
 const wallCols = q => q.white ? [0x9a98b4, 0xc6c3d2, 0xdad6de, 0xb9b6c9] : q.cut ? [0x6e7796, 0x949cb6, 0xaab0c4, 0x8790ac] : [0x66677f, 0x868599, 0x9a9594, 0x7b7a90];
+const wallRoof = q => q.star ? ROOF.violet : q.rich ? ROOF.royal : q.royal ? ROOF.blue : q.white ? ROOF.slate : ROOF.sage;
+// cristal taillé : deux pointes à facettes et reflets clairs
+const gem = (k, s, x, y, z) => { k.lathe([[0, 0], [.4 * s, .55 * s], [.44 * s, .7 * s, 0xf0e4ff], [.24 * s, 1.1 * s], [0, 1.45 * s]], 0xa678ff, x, y, z, 6, { flat: 1 }); };
 /* petite tour carrée posée sur le mur ; les ornements dépendent du niveau */
 function smallTower(g, B, K, x, z, S, Ht, q, R, ry, o) {
   o = o || {}; const cols = wallCols(q), c = Math.cos(ry), n = Math.sin(ry), nb = B.l.length, k = K.at(x, 0, z, ry), h2 = S / 2;
@@ -341,10 +345,13 @@ function smallTower(g, B, K, x, z, S, Ht, q, R, ry, o) {
   for (let i = nb; i < B.l.length; i++) { const l = B.l[i], a = l[0], b = l[2]; l[0] = x + a * c + b * n; l[2] = z - a * n + b * c; l[3] += ry; }
   const ledge = q.white ? C.white : q.cut ? C.stoneL : C.stone, y = Ht; k.box(S + .2, .2, S + .2, ledge, 0, y - .06, 0); k.box(S - .3, .06, S - .3, q.cut ? 0xd79a6c : 0xa58562, 0, y + .12, 0);
   if (q.gold) k.box(S + .24, .07, S + .24, C.gold, 0, y - .14, 0);
-  if (q.roofs && !o.open) { for (const a of [-1, 1]) for (const b of [-1, 1]) k.box(.14, .54, .14, C.woodD, a * (h2 - .16), y + .1, b * (h2 - .16)); k.pyr(S * 1.06, .74, 0, y + .62, 0, q.royal ? ROOF.blue : q.white ? ROOF.slate : ROOF.sage, { tip: q.gold ? C.gold : C.woodL }); k.box(S * .9, .22, .08, q.gold ? C.gold : C.wood, 0, y + .12, h2 - .1); k.box(S * .9, .22, .08, q.gold ? C.gold : C.wood, 0, y + .12, -h2 + .1); }
+  if (q.roofs && !o.open) { for (const a of [-1, 1]) for (const b of [-1, 1]) k.box(.14, .54, .14, C.woodD, a * (h2 - .16), y + .1, b * (h2 - .16)); k.pyr(S * 1.06, .74, 0, y + .62, 0, wallRoof(q), { tip: q.gold ? C.gold : C.woodL }); k.box(S * .9, .22, .08, q.gold ? C.gold : C.wood, 0, y + .12, h2 - .1); k.box(S * .9, .22, .08, q.gold ? C.gold : C.wood, 0, y + .12, -h2 + .1); }
   else k.crenels(S + .16, S + .16, 0, y + .13, 0, ledge, .3);
   if (q.posts) for (const a of [-1, 1]) for (const b of [-1, 1]) k.lathe([[.13, 0], [.12, y - .1], [.17, y - .06, q.gold ? C.gold : C.woodL], [.17, y + .04, q.gold ? C.gold : C.woodL], [0, y + .06]], q.white ? 0xb97a56 : C.wood, a * (h2 + .01), 0, b * (h2 + .01), 8);
   if (q.cloth) for (const a of [0, Math.PI / 2, -Math.PI / 2]) { const e = k.at(0, 0, 0, a); e.drape(0, Ht * .32, h2 + .02, 0, .56, 1.05, q.gold); }
+  if (q.rich) { const e = S * .53; if (q.roofs && !o.open) for (const a of [-1, 1]) for (const b of [-1, 1]) { k.beam([a * e, y + .66, b * e], [a * e * .45, y + 1.04, b * e * .45], .08, C.gold); k.beam([a * e * .45, y + 1.04, b * e * .45], [0, y + 1.42, 0], .08, C.gold); k.ball(.09, C.gold, a * e, y + .62, b * e, 1, 7); } }
+  if (q.inlay) for (const a of [0, 1, 2, 3]) { const e = k.at(0, 0, 0, a * Math.PI / 2); e.box(S - .1, .2, .06, C.blue, 0, Ht * .84, h2 + .02, { b: 0 }); e.box(S - .06, .05, .08, C.gold, 0, Ht * .84 - .05, h2 + .02, { b: 0 }); e.box(S - .06, .05, .08, C.gold, 0, Ht * .84 + .2, h2 + .02, { b: 0 }); }
+  if (q.star) gem(k, .42, 0, y + 1.78, 0);
   if (q.crown) { const f = k.at(0, y + 1.62, 0); f.lathe([[.17, 0], [.2, .16], [.13, .16]], C.gold, 0, 0, 0, 8); for (let i = 0; i < 5; i++) f.ball(.05, C.gold, Math.cos(i * 1.257) * .19, .22, Math.sin(i * 1.257) * .19, 1.3, 5); }
 }
 
@@ -362,14 +369,15 @@ W.buildWalls = function (level) {
     pc(cx, -(th / 2 - .1), len, .3, .34, q.white ? C.stoneL : C.stoneD, 0);
     for (let s = a; s < b - .1;) { const L = Math.min(b - s, .72 + R() * .3); pc(s + L / 2, -.06, L - .035, .1, th - .32, pickc(R, walk), H - .06, { b: .02 }); s += L; }
     // parapet extérieur : régulier dès que la pierre est taillée
-    for (let s = a + .1, i = 0; s < b - .2; i++) { const L = Math.min(b - s, q.cut ? .95 : .7 + R() * .8); pc(s + L / 2, th / 2 - .2, L - (q.cut ? .2 : .1), q.cut ? .5 : .34 + R() * .2, .36, pickc(R, par), H, q.cut ? {} : { ry: ry + (R() - .5) * .07 }); s += L; }
+    for (let s = a + .1, i = 0; s < b - .2; i++) { const L = Math.min(b - s, q.cut ? .95 : .7 + R() * .8); pc(s + L / 2, th / 2 - .2, L - (q.cut ? .2 : .1), q.cut ? .5 : .34 + R() * .2, .36, pickc(R, par), H, q.cut ? {} : { ry: ry + (R() - .5) * .07 }); if (q.rich) pc(s + L / 2, th / 2 - .2, L - .14, .09, .42, C.gold, H + .48, { b: .02 }); s += L; }
     pc(cx, th / 2 - .16, len, .16, .42, par[0], H - .08); pc(cx, -(th / 2 - .1), len, .2, .2, q.white ? C.stoneL : C.wood, H - .04);
     if (q.gold) pc(cx, th / 2 + .02, len, .09, .1, C.gold, H - .2);
     const N = Math.max(1, Math.round(len / 4.6)); // rythme régulier : poteaux, étendards, écus, lanternes
     for (let i = 1; i < N; i++) { const u = a + len * i / N, [x, z] = at(u, -(th / 2 - .02)); if (q.posts) K.lathe([[.17, 0], [.15, H + .3], [.19, H + .32, q.gold ? C.gold : C.woodL], [0, H + .52, q.gold ? C.gold : C.woodL]], C.wood, x, 0, z, 8); if (q.shields) { const [x2, z2] = at(u, th / 2 + .03); K.shield(x2, H * .56, z2, ry, 1.1); } if (q.lamps) { const [x3, z3] = at(u, th / 2 - .2); K.lathe([[.06, 0], [.05, .3], [.15, .34, C.gold], [.13, .56, 0xffe08a], [.17, .6, C.gold], [0, .78, C.gold]], C.iron, x3, H + .4, z3, 7); } }
     if (q.cloth) for (let i = 0; i < N; i++) { const u = a + len * (i + .5) / N, [x, z] = at(u, th / 2 + .03); K.drape(x, H * .24, z, ry, .56, 1.15, q.gold); const [x2, z2] = at(u, -(th / 2 + .0)); if (q.white) K.drape(x2, H * .3, z2, ry + Math.PI, .48, 1.0, q.gold); }
     if (!q.cut) for (let i = 0; i < len / 3; i++) { const sz = .16 + R() * R() * .4, [x, z] = at(a + R() * len, th / 2 + .35 + R() * R() * 1.6); K.rock(sz, ROCKB, x, .04, z, R() * 99 | 0, .8); }
-    if (q.gems) for (let i = 0; i < N; i++) { const u = a + len * (i + .5) / N, [x, z] = at(u, th / 2 - .2); K.ball(.13, C.blueL, x, H + .62, z, 1.3, 6); K.lathe([[.16, 0], [.1, .12], [0, .12]], C.gold, x, H + .44, z, 7); }
+    if (q.inlay) { pc(cx, th / 2 + .03, len, .2, .06, C.blue, H * .78, { b: 0 }); for (const d of [-.05, .2]) pc(cx, th / 2 + .03, len, .05, .09, C.gold, H * .78 + d, { b: 0 }); for (let i = 0, n = Math.round(len / 1.15); i < n; i++) { const [x, z] = at(a + len * (i + .5) / n, th / 2 + .07); K.ball(.075, 0xffe08a, x, H * .78 + .1, z, 1, 6); } }
+    if (q.star) for (let i = 0; i < N; i++) { const [x, z] = at(a + len * (i + .5) / N, th / 2 - .2); gem(K, .34, x, H + .56, z); } else if (q.gems) for (let i = 0; i < N; i++) { const u = a + len * (i + .5) / N, [x, z] = at(u, th / 2 - .2); K.ball(.13, C.blueL, x, H + .62, z, 1.3, 6); K.lathe([[.16, 0], [.1, .12], [0, .12]], C.gold, x, H + .44, z, 7); }
   }
   // huit petites tours aux angles
   for (let s = 0; s < 4; s++) for (const e of [-1, 1]) { const [x, z] = sideXZ(s, e * sideHalf(s), 0), dg = Math.atan2(Math.sign(x), Math.sign(z)), sa = sideAng(s); let d = dg - sa; d = Math.atan2(Math.sin(d), Math.cos(d)); const ry = sa + d / 2; smallTower(g, B, K, x, z, 1.62, H + .4, q, R, ry); if (q.archer) { const a = makeUnit('archer', { static: true }); a.scale.setScalar(1.35); a.position.set(x, H + .56, z); a.rotation.y = ry; g.add(a); } }
@@ -407,8 +415,10 @@ W.buildGate = function (level) {
   K.box(gw + .1, .55, th - .1, cols[0], 0, gh, 0); for (let i = 0; i < 7; i++) { const u = (i - 3) / 3, y = gh - .3 + (1 - u * u) * .3; for (const z of [th / 2, -th / 2]) K.box(.4, .52, .3, i === 3 ? (q.gold ? C.gold : ledge) : i % 2 ? cols[2] : ledge, u * (gw / 2 - .12), y, z, { rz: -u * .42 }); }
   K.box(gw, .12, th, q.cut ? 0xd99a6c : 0xa58562, 0, gh + .52, 0); for (const z of [th / 2 - .1, -th / 2 + .1]) for (let i = 0; i < 4; i++) K.box(.42, .36, .24, ledge, -gw / 2 + .32 + i * (gw - .64) / 3, gh + .62, z);
   for (const s of [-1, 1]) K.box(.16, gh, th, cols[0], s * (gw / 2 - .02), 0, 0);
-  if (q.roofs) K.roof(th + .1, gw - .5, .62, 0, gh + 1.0, 0, Math.PI / 2, { cols: q.royal ? ROOF.blue : q.white ? ROOF.slate : ROOF.sage, trim: q.gold ? C.gold : C.woodL, ov: .2, sag: .08, wall: C.wood, cloth: q.shields ? C.blue : 0, clothW: .8, crown: q.gold });
+  if (q.roofs) K.roof(th + .1, gw - .5, .62, 0, gh + 1.0, 0, Math.PI / 2, { cols: wallRoof(q), trim: q.gold ? C.gold : C.woodL, ov: .2, sag: .08, wall: C.wood, cloth: q.shields ? C.blue : 0, clothW: .8, crown: q.gold });
   if (q.shields) K.shield(0, gh + .3, th / 2 + .2, 0, 1.25); for (const s of [-1, 1]) { const x = s * (gw / 2 + .12), z = th / 2 + .72; K.lathe([[.13, 0], [.08, .1], [.06, .85], [.18, .95, q.gold ? C.gold : C.iron], [.2, 1.1, q.gold ? C.gold : C.iron], [0, 1.08, C.hole]], C.woodD, x, 0, z, 8); flame(g, x, 1.05, z, 1.4); }
+  if (q.inlay) { for (const [y, h, d, c] of [[gh + .06, .2, .1, C.blue], [gh, .06, .13, C.gold], [gh + .26, .06, .13, C.gold]]) for (const s of [-1, 1]) K.box(gw * .3, h, d, c, s * gw * .33, y, th / 2 + .02, { b: 0 }); }
+  if (q.star) { const c = part(g, 0, gh + 2.12, 0, k => gem(k, .62, 0, 0, 0)); addAnim(g, t => { c.rotation.y = t * .8; c.position.y = gh + 2.12 + Math.sin(t * 1.4) * .05; }); }
   if (q.crown) { const c = K.at(0, gh + 1.95, 0); c.lathe([[.3, 0], [.34, .2], [.26, .2]], C.gold, 0, 0, 0, 10); for (let i = 0; i < 7; i++) { const a = i * .8976; c.cone(.08, .3, C.gold, Math.cos(a) * .31, .18, Math.sin(a) * .31, 5); c.ball(.05, i % 2 ? C.red : C.blueL, Math.cos(a) * .32, .5, Math.sin(a) * .32, 1, 5); } }
   B.build(g, flatMat('gateblk'));
   K.done(g);
@@ -429,9 +439,9 @@ W.buildGate = function (level) {
 function buildModel(type, level) {
   const d = B[type]; const t = tierOf(level);
   const m = new THREE.Group(); m.userData.isRoot = true;
-  BUILD[type](m, level, t, d.size);
+  const make = q => { _lux = t > 3 && type !== 'townhall' && !d.decor; BUILD[type](q, level, t, d.size); _lux = false; }; make(m);
   const k = d.maxLevel === 1 ? type : type + level;
-  bake(m, 'b:' + k, () => { const q = new THREE.Group(); q.userData.isRoot = true; BUILD[type](q, level, t, d.size); return q; }, playAnims);
+  bake(m, 'b:' + k, () => { const q = new THREE.Group(); q.userData.isRoot = true; make(q); return q; }, playAnims);
   return m;
 }
 function scaffold(S, h) {

@@ -12,10 +12,11 @@ const C = {
 };
 const ROOF = {
   plank: [0xb98a55, 0xa97a48, 0xc79a63, 0x9a6d3f], sage: [0x9dae6c, 0x8c9f5e, 0xadbc7e, 0x7f9257], straw: [0xedbf5b, 0xdfab49, 0xf5d07c, 0xd29d3d],
-  blue: [0x4d7fd6, 0x3f6fc6, 0x6293e4, 0x3863b4], slate: [0x73809f, 0x65728f, 0x8390ae, 0x5a6683], red: [0xcf6a48, 0xbd5b3b, 0xdd7d59, 0xaf5135], royal: [0x3558c4, 0x2b4bb0, 0x4469d6, 0x243f9a]
+  blue: [0x4d7fd6, 0x3f6fc6, 0x6293e4, 0x3863b4], slate: [0x73809f, 0x65728f, 0x8390ae, 0x5a6683], red: [0xcf6a48, 0xbd5b3b, 0xdd7d59, 0xaf5135], royal: [0x3558c4, 0x2b4bb0, 0x4469d6, 0x243f9a],
+  crimson: [0xc93a48, 0xb52e3e, 0xdd5561, 0x982334], sun: [0xf4b833, 0xe3a224, 0xffcf5c, 0xc98718], violet: [0x7d52d6, 0x6b42c0, 0x936de6, 0x5634a4]
 };
 const PAVE = [0xa09aa8, 0x8f8a99, 0xb0aab4, 0x988f96], ROCKB = [0x62729a, 0x7081aa, 0x8494bb, 0x546388];
-const roofOf = t => [ROOF.plank, ROOF.sage, ROOF.sage, ROOF.blue][t], trimOf = t => [C.woodL, C.woodL, C.stoneL, C.gold][t];
+const roofOf = t => [ROOF.plank, ROOF.sage, ROOF.sage, ROOF.blue, ROOF.royal][t], trimOf = t => [C.woodL, C.woodL, C.stoneL, C.gold, C.gold][t];
 
 /* ---------- palette : une case de 32 px par teinte, dégradée du pied (sombre) à l'arête (claire) ---------- */
 const PAL = { n: 0, map: new Map(), cv: null, tex: null, mat: null };
@@ -170,11 +171,13 @@ Kit.prototype.awning = function (w, d, x, y0, y1, z, ry, a, b) { // toile rayée
   const k = this.at(x, 0, z, ry), n = Math.max(4, Math.round(w / .28)), f = t => y1 + (y0 - y1) * t - Math.sin(t * Math.PI) * .09; for (let i = 0; i < n; i++) { const x0 = -w / 2 + i * w / n, x1 = x0 + w / n, c = i % 2 ? b || C.cream : a; for (let r = 0; r < 3; r++) k.slab([x0, f(r / 3), -d / 2 + d * r / 3], [x1, f(r / 3), -d / 2 + d * r / 3], [x1, f((r + 1) / 3), -d / 2 + d * (r + 1) / 3], [x0, f((r + 1) / 3), -d / 2 + d * (r + 1) / 3], .05, c, .82); k.poly([[x0, y0, d / 2], [x1, y0, d / 2], [x1 - .03, y0 - .17, d / 2 + .02], [(x0 + x1) / 2, y0 - .22, d / 2 + .02], [x0 + .03, y0 - .17, d / 2 + .02]], c, .7, [0, 0, 1]); } return this;
 };
 /* socle : terre au contour irrégulier, grandes dalles de travers, buissons touffus aux coins */
+let _lux = false; // bâtiments de niveau 13 et plus : bordure dorée et bornes à cristal
 function sbase(g, k, S, kind, o) {
   o = o || {}; const R = rng(S * 131 + (o.seed || 7)), H = S * .47, n = S * 3, P = [], c = { dirt: 0xa98a62, sand: C.sand, lawn: 0x86a645, stone: PAVE[1] }[kind] || C.dirt;
   for (let f = 0; f < 4; f++) for (let i = 0; i < n; i++) { const u = -1 + 2 * i / n, q = H * (i ? .92 + R() * .1 : .86), v = u * H * .95; P.push([[v, -q], [q, v], [-v, q], [-q, -v]][f]); }
   const T = P.map(p => [p[0], .06, p[1]]); for (let i = 0; i < T.length; i++) { const a = T[i], b = T[(i + 1) % T.length]; k.poly([[0, .06, 0], a, b], c, [.7, .55, .55], [0, 1, 0]); k.poly([a, b, [b[0] * 1.02, 0, b[2] * 1.02], [a[0] * 1.02, 0, a[2] * 1.02]], c, .3, [a[0] + b[0], 0, a[2] + b[2]]); }
   const cell = .56, m = Math.floor(2 * H / cell); if (kind !== 'lawn' && !o.plain) for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) { const x = -H + (i + .5) * 2 * H / m, z = -H + (j + .5) * 2 * H / m, ed = Math.max(Math.abs(x), Math.abs(z)) > H - .45; if (R() < (kind === 'stone' ? .06 : ed ? .35 : .55)) continue; k.box(cell * (.8 + R() * .2), .05 + R() * .035, cell * (.8 + R() * .2), pickc(R, PAVE), x + (R() - .5) * .08, .045, z + (R() - .5) * .08, { ry: (R() - .5) * .35, b: .02 }); }
+  if (_lux) { const e = H * .97; for (const s of [-1, 1]) { k.box(2 * e, .1, .09, C.gold, 0, .02, s * e, { b: .02 }); k.box(.09, .1, 2 * e, C.gold, s * e, .02, 0, { b: .02 }); for (const u of [-1, 1]) { k.lathe([[.15, 0], [.13, .1], [.09, .14], [.08, .4], [.14, .44, C.gold], [.14, .5, C.gold], [0, .52, C.gold]], C.white, s * e, .02, u * e, 8); k.lathe([[0, 0], [.09, .12], [.05, .24], [0, .32]], 0x9d7bff, s * e, .5, u * e, 6, { flat: 1 }); } } }
   if (S < 2 || o.bush === 0) return; for (const [x, z] of o.spots || [[-1, -1], [1, -1], [1, .1], [-1, 1], [1, 1], [0, -1.02], [-1.02, -.2]]) { if (R() < .16) continue; const q = 2 + (R() * 2 | 0); for (let i = 0; i < q; i++) bush(g, x * H + (R() - .5) * .5, z * H + (R() - .5) * .5, .2 + R() * .16, R); }
 }
 function bush(g, x, z, r, R) { const b = pr(new THREE.Mesh(tuftGeo(R() * 3 | 0), leafMat([0x5f9a26, 0x4a8420, 0x76ab34][R() * 3 | 0]))); b.position.set(x, .02, z); b.scale.setScalar(r); b.rotation.y = R() * 6; g.add(b); }

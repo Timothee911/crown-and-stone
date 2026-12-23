@@ -187,7 +187,7 @@ const needs = c => `<div class="needs">${Object.keys(c).map(r => `<div class="ne
 const PANELS = {
   info() {
     const ent = getEnt(G.sel); if (!ent) return null; const d = ent.d, L = ent.obj.level, th = d.id === 'townhall';
-    const gal = th ? `<div class="sec">Les douze hôtels de ville</div><div class="gal">${HDV_NAMES.slice(1).map((n, k) => { const i = k + 1, im = W.thumbCached('townhall', i); return `<figure class="${i === L ? 'now' : i > L ? 'far' : ''}"><span data-gal="${i}">${im ? `<img alt="" src="${im}">` : '<span class="ph"></span>'}</span><b>${i}</b><figcaption>${n}</figcaption></figure>`; }).join('')}</div>` : '';
+    const gal = th ? `<div class="sec">Les quinze hôtels de ville</div><div class="gal">${HDV_NAMES.slice(1).map((n, k) => { const i = k + 1, im = W.thumbCached('townhall', i); return `<figure class="${i === L ? 'now' : i > L ? 'far' : ''}"><span data-gal="${i}">${im ? `<img alt="" src="${im}">` : '<span class="ph"></span>'}</span><b>${i}</b><figcaption>${n}</figcaption></figure>`; }).join('')}</div>` : '';
     return { t: th ? HDV_NAMES[L] : d.name, c: 'mid', h: `<div class="two ${th ? 'th' : ''}">${stage(ent, L)}<div><p class="lead">${d.desc}</p><div class="stats">${statList(ent).map(s => statRow(s[0], s[1], s[2])).join('')}</div></div></div>${gal}` };
   },
   up() {
@@ -423,11 +423,15 @@ UI.account = () => { const s = accUid() && window.TimAccount.session(); return s
 UI.accountRow = function () {
   if (!window.TimAccount) return ''; const a = UI.account();
   if (!a) return `<div class="opt acc"><i class="acc-a off">${ico('people')}</i><span><b>Pas connecté</b>Ta progression n'est pas gardée. Connecte-toi pour la retrouver partout.</span><button class="btn green" data-act="login">Se connecter</button></div>`;
-  const d = document.querySelector('#tim-acc .d'), bad = d && /\b(err|nodb|big)\b/.test(d.className);
-  return `<div class="opt acc"><i class="acc-a">${a.photo ? `<img src="${escT(a.photo)}" alt="">` : escT(a.name[0].toUpperCase())}</i><span><b>Connecté : ${escT(a.name)}</b>${escT(a.email)}<em class="${bad ? 'bad' : ''}">${bad ? 'Sauvegarde en ligne impossible' : 'Progression sauvegardée en ligne'}</em></span><button class="btn blue" data-act="vgsite">Mon compte</button></div>`;
+  const d = document.querySelector('#tim-acc .d'), bad = d && /\b(nodb|big)\b/.test(d.className), off = d && /\berr\b/.test(d.className);
+  return `<div class="opt acc"><i class="acc-a">${a.photo ? `<img src="${escT(a.photo)}" alt="">` : escT(a.name[0].toUpperCase())}</i><span><b>Connecté : ${escT(a.name)}</b>${escT(a.email)}<em class="${bad ? 'bad' : ''}">${bad ? 'Sauvegarde en ligne impossible' : off ? 'Hors ligne : partie gardée sur ce téléphone, envoyée dès que possible' : ACC.late ? 'Ta partie hors ligne arrive en ligne petit à petit' : 'Progression sauvegardée en ligne'}</em></span><button class="btn blue" data-act="vgsite">Mon compte</button></div>`;
 };
+/* bouton retour d'Android : ferme ce qui est ouvert. Répond false s'il n'y avait rien à fermer */
+window.csRetour = () => { if (G.place) endPlace(); else if (UI.open === 'shop') UI.closeShop(); else if (UI.open) UI.closeModal(); else if (G.sel) deselect(); else return false; return true; };
+document.addEventListener('error', e => { const t = e.target; if (t.tagName === 'IMG' && t.closest('.acc-a,.prof,#profile,#prof')) { const a = UI.account(); t.replaceWith(a ? a.name[0].toUpperCase() : ''); } }, true); // photo du compte sans internet
 /* plein écran : direct sur Android ; sur iPhone il faut passer par l'écran d'accueil */
-const standalone = () => navigator.standalone || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches && !document.fullscreenElement;
+const inApp = /CrownStoneApp/.test(navigator.userAgent); // l'application Android
+const standalone = () => inApp || navigator.standalone || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches && !document.fullscreenElement;
 const canFull = () => !!(document.documentElement.requestFullscreen && document.fullscreenEnabled);
 function fullScreen(on) {
   if (!canFull()) return; if (!on) { document.exitFullscreen().catch(() => { }); return; }

@@ -25,13 +25,13 @@ const VP = {
 };
 const GRID = 39;            // cases 0..38, la case 19 est au centre du monde
 const HALF = 19;
-const MAX_HDV = 12;
+const MAX_HDV = 15;
 const RES = ['stone', 'wood', 'wheat', 'gold'];
 const RES_NAME = { stone: 'Pierre', wood: 'Bois', wheat: 'Blé', gold: 'Or' };
 const RES_W = { stone: 1, wood: 0.8, wheat: 0.6, gold: 0.5 };
 
 // Durée (secondes) pour atteindre le niveau n
-const DUR = [0, 30, 120, 300, 600, 1200, 1800, 2700, 3600, 4500, 5400, 7200, 10800];
+const DUR = [0, 30, 120, 300, 600, 1200, 1800, 2700, 3600, 4500, 5400, 7200, 10800, 14400, 18000, 21600];
 
 const CATS = [
   { id: 'res', name: 'Ressources' },
@@ -52,13 +52,13 @@ def({ id: 'townhall', name: 'Hôtel de ville', cat: 'sup', size: 5, hdv: 1, c: 1
 def({ id: 'quarry', name: 'Carrière', cat: 'res', size: 3, hdv: 1, c: 30, free: true,
   prod: { res: 'stone', rate: 1.2 }, count: [[1, 1], [3, 2], [6, 3], [9, 4], [12, 5]],
   desc: "Les tailleurs de pierre extraient des blocs de la falaise. La pierre sert à presque tout bâtir." });
-def({ id: 'warehouse', name: 'Entrepôt', cat: 'sto', size: 3, hdv: 1, c: 40, store: ['stone', 'wood'], count: [[1, 1], [4, 2], [8, 3]],
+def({ id: 'warehouse', name: 'Entrepôt', cat: 'sto', size: 3, hdv: 1, c: 40, store: ['stone', 'wood'], count: [[1, 1], [4, 2], [8, 3], [14, 4]],
   desc: "Augmente la quantité de pierre et de bois que tu peux garder en réserve." });
-def({ id: 'barracks', name: 'Caserne', cat: 'mil', size: 4, hdv: 1, c: 90, housing: true, count: [[1, 1], [5, 2], [9, 3]],
+def({ id: 'barracks', name: 'Caserne', cat: 'mil', size: 4, hdv: 1, c: 90, housing: true, count: [[1, 1], [5, 2], [9, 3], [15, 4]],
   desc: "Elle loge ton armée : elle fixe le nombre de troupes que tu peux garder. Elle n'entraîne personne." });
 
 def({ id: 'sawmill', name: 'Scierie', cat: 'res', size: 3, hdv: 2, c: 60, firstSet: ['stone'],
-  prod: { res: 'wood', rate: 1.0 }, count: [[2, 1], [4, 2], [7, 3], [10, 4]],
+  prod: { res: 'wood', rate: 1.0 }, count: [[2, 1], [4, 2], [7, 3], [10, 4], [13, 5]],
   desc: "Les bûcherons abattent les arbres et la scie hydraulique les débite en planches." });
 def({ id: 'academy', name: 'Académie de chevalerie', cat: 'mil', size: 4, hdv: 2, c: 100, trains: 'knight', count: [[2, 1], [8, 2]],
   desc: "On y forme les chevaliers à pied : armure de plaques, épée longue et bouclier." });
@@ -66,17 +66,17 @@ def({ id: 'stable', name: 'Écurie', cat: 'mil', size: 4, hdv: 2, c: 100, trains
   desc: "Chevaux de guerre et lances : l'écurie entraîne les cavaliers." });
 
 def({ id: 'farm', name: 'Ferme', cat: 'res', size: 4, hdv: 3, c: 90, firstSet: ['stone', 'wood'],
-  prod: { res: 'wheat', rate: 0.8 }, count: [[3, 1], [5, 2], [8, 3], [11, 4]],
+  prod: { res: 'wheat', rate: 0.8 }, count: [[3, 1], [5, 2], [8, 3], [11, 4], [14, 5]],
   desc: "Champs de blé, fermette et moulin : de quoi nourrir tout le royaume." });
-def({ id: 'granary', name: 'Réserve de blé', cat: 'sto', size: 3, hdv: 3, c: 80, store: ['wheat'], count: [[3, 1], [7, 2]],
+def({ id: 'granary', name: 'Réserve de blé', cat: 'sto', size: 3, hdv: 3, c: 80, store: ['wheat'], count: [[3, 1], [7, 2], [14, 3]],
   desc: "Un grenier fortifié qui augmente la quantité de blé que tu peux garder." });
 def({ id: 'archery', name: 'Champ de tir', cat: 'mil', size: 4, hdv: 3, c: 120, trains: 'archer', count: [[3, 1], [9, 2]],
   desc: "Cibles, bottes de paille et maîtres archers : on y entraîne les archers." });
 
 def({ id: 'goldmine', name: "Mine d'or", cat: 'res', size: 3, hdv: 4, c: 140, firstSet: ['stone', 'wood', 'wheat'],
-  prod: { res: 'gold', rate: 0.6 }, count: [[4, 1], [6, 2], [9, 3], [12, 4]],
+  prod: { res: 'gold', rate: 0.6 }, count: [[4, 1], [6, 2], [9, 3], [12, 4], [15, 5]],
   desc: "Une galerie étayée de poutres, des wagonnets sur rails et du minerai qui brille." });
-def({ id: 'treasury', name: 'Trésorerie', cat: 'sto', size: 3, hdv: 4, c: 130, store: ['gold'], count: [[4, 1], [8, 2]],
+def({ id: 'treasury', name: 'Trésorerie', cat: 'sto', size: 3, hdv: 4, c: 130, store: ['gold'], count: [[4, 1], [8, 2], [13, 3]],
   desc: "Une chambre forte aux portes ferrées qui augmente la quantité d'or que tu peux garder." });
 def({ id: 'siege', name: 'Atelier de siège', cat: 'mil', size: 4, hdv: 4, c: 160, trains: 'ballista', count: [[4, 1], [10, 2]],
   desc: "Charpentiers et forgerons y assemblent les balistes, d'énormes arbalètes sur roues." });
@@ -97,7 +97,7 @@ def({ id: 'fountain', name: 'Fontaine', cat: 'dec', size: 3, hdv: 8, c: 200, max
   desc: "Une fontaine de pierre à deux vasques. Chaque décoration rend le domaine plus agréable : +2 % de production." });
 def({ id: 'garden', name: 'Jardin', cat: 'dec', size: 3, hdv: 9, c: 220, maxLevel: 1, count: [[9, 2]], decor: true,
   desc: "Haies taillées, rosiers et petits arbres. Chaque décoration rend le domaine plus agréable : +2 % de production." });
-def({ id: 'statue', name: 'Statue du roi', cat: 'dec', size: 2, hdv: 10, c: 400, maxLevel: 1, count: [[10, 1]], decor: true,
+def({ id: 'statue', name: 'Statue du roi', cat: 'dec', size: 2, hdv: 10, c: 400, maxLevel: 1, count: [[10, 1], [15, 2]], decor: true,
   desc: "Un chevalier de pierre veille sur le domaine. Chaque décoration rend le domaine plus agréable : +2 % de production." });
 
 // Pseudo-définitions pour les remparts et la porte
@@ -125,7 +125,7 @@ const UNITS = {
 };
 
 /* ---------- Fonctions utilitaires ---------- */
-function tierOf(L) { return Math.min(3, Math.floor((Math.max(1, L) - 1) / 3)); }
+function tierOf(L) { return Math.min(4, Math.floor((Math.max(1, L) - 1) / 3)); }
 function dOf(type) { return B[type] || SPECIAL[type]; }
 
 function countAllowed(d, hdv) {
