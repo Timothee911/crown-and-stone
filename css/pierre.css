@@ -1,0 +1,60 @@
+/* Thème « pierre et bleu » : le même cadre de pierre et le même bleu profond que la fenêtre d'entraînement, pour tout le jeu. */
+:root {
+  --navy: #013a59; --blue: #03486e; --blue-l: #0a7ab0; --sky: #9fdcff;
+  --gold: #d6d2c5; --gold-l: #f4f1e8; --gold-d: #5fb4dc; --edge: #02314b;
+  --ivory: #04608c; --sand: rgba(0,38,62,.42); --sand-d: rgba(128,208,246,.4); --ink: #f3faff; --ink-2: #b6ddf2;
+  --good: #a5ee58; --bad: #ffb39c;
+  --fd: 'Source Sans 3', 'Segoe UI', system-ui, sans-serif; --fb: 'Source Sans 3', 'Segoe UI', system-ui, sans-serif;
+  --mea: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Cpath d='M3 37V3h34v34H11V11h18v18H19V19' fill='none' stroke='%23918b7a' stroke-width='3.2' opacity='.55'/%3E%3C/svg%3E");
+  --meb: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='46' height='34'%3E%3Cpath d='M0 31h46M6 26V5h34v21H16V14h14v5' fill='none' stroke='%23013f61' stroke-width='3' opacity='.22'/%3E%3C/svg%3E");
+}
+/* cadre */
+#panel:not(.tr) { color: var(--ink); background: linear-gradient(90deg, rgba(0,40,66,.25), transparent 14% 86%, rgba(0,40,66,.25)), var(--meb) 10px 58px repeat-x, linear-gradient(#0671a3, #05638f 45%, #04507a); }
+.panel.win:not(.tr), .vp-short .panel.win:not(.tr), #fatal > div { border: 4px solid #d8d4c7; border-radius: 9px; box-shadow: inset 0 0 0 1.5px rgba(0,40,66,.5), 0 0 0 1px rgba(60,55,40,.55), 0 8px 44px rgba(0,0,0,.7); }
+#panel:not(.tr) .p-head { position: relative; border: 0; border-radius: 4px 4px 0 0; margin: -1px -1px 0; background: linear-gradient(#e6e2d6, #d6d2c5 30%, #c9c5b7); box-shadow: inset 0 2.5px 0 #f8f5ec, inset 0 -2px 0 #a8a290, 0 3px 7px -2px rgba(0,30,50,.6); }
+#panel:not(.tr) .p-head h2 { font: 700 21px/1.15 var(--fd); letter-spacing: .3px; text-transform: uppercase; color: #858070; text-shadow: 0 1.5px 0 #f0ece0; }
+#panel:not(.tr) .p-head::before, #panel:not(.tr) .p-head::after { content: ''; display: block; position: absolute; top: 50%; width: 27px; height: 27px; margin: -14px 0 0; border: 0; border-radius: 0; background: var(--mea) center / 100% 100% no-repeat; box-shadow: none; transform: none; opacity: 1; } #panel:not(.tr) .p-head::before { left: 54px; right: auto; } #panel:not(.tr) .p-head::after { right: 54px; left: auto; transform: scaleX(-1); }
+.panel:not(.tr) > .xbtn, .vp-short .panel.win:not(.tr) > .xbtn, #shop .xbtn { border: 0; background: none; box-shadow: none; } .panel:not(.tr) > .xbtn, .vp-short .panel.win:not(.tr) > .xbtn { top: -1px; right: 2px; width: 42px; height: 40px; }
+.panel:not(.tr) > .xbtn .ico, #shop .xbtn .ico { width: 21px; height: 21px; color: #f7f4ec; filter: drop-shadow(0 1.5px 0 #827d6e); }
+#panel:not(.tr) .p-foot { background: rgba(0,38,62,.38); border-top: 1.5px solid rgba(128,208,246,.35); border-radius: 0 0 5px 5px; }
+.vp-short .scrim { background: #04527b; }
+/* boutons plats, comme « Entraîner » */
+.btn { --hi: #0fd0ff; --lo: #00b2fb; --rimc: #46dcff; --lip: #0088cf; border: 0; border-radius: 5px; padding: 6px 20px 9px; color: #005a8a; text-shadow: 0 1px 0 #6ae6ff; background: linear-gradient(var(--hi), var(--lo)); box-shadow: inset 0 0 0 2px var(--rimc), inset 0 -4px 0 var(--lip), 0 3px 7px rgba(0,25,42,.55); }
+.btn.green { --hi: #0fd0ff; --lo: #00b2fb; --lip: #0088cf; }
+.btn.gold { --hi: #ffbd0c; --lo: #ffab00; --rimc: #ffd05a; --lip: #dd8300; color: #9a5c00; text-shadow: 0 1px 0 #ffd45e; }
+.btn.red { --hi: #ff7a5c; --lo: #e8452c; --rimc: #ff9f87; --lip: #b02a15; color: #fff; text-shadow: 0 1px 1px rgba(90,10,0,.6); }
+.btn.off { --hi: #7e97a4; --lo: #6d8693; --rimc: #96adb9; --lip: #51666f; color: #dfe9ee; text-shadow: 0 1px 1px rgba(0,20,35,.6); }
+.btn:active { box-shadow: inset 0 0 0 2px var(--rimc), inset 0 -2px 0 var(--lip), 0 1px 2px rgba(0,25,42,.4); }
+.btn small { color: #fff; text-shadow: 0 1px 2px rgba(0,40,70,.85); } .btn.gold small { text-shadow: 0 1px 2px rgba(70,35,0,.8); }
+.offer .go { border-radius: 5px; color: #005a8a; text-shadow: 0 1px 0 #6ae6ff; background: linear-gradient(#0fd0ff, #00b2fb); box-shadow: inset 0 0 0 2px #46dcff, inset 0 -3px 0 #0088cf; }
+/* textes et pavés */
+.stat, .tile, .td, .opt, .helps > div, .unl span, .loot, .wrow, .ranks > div { border-radius: 6px; } .stat .ico { color: #8ad8ff; } .stat > span { color: #cfeaf8; } .stat b { color: #fff; }
+.sec, .mk-col, .pw b, .who h3, .helps b, .opt span b, .ranks b, .td-n b, #plInfo h4, #fatal h2 { color: #fff; text-shadow: 0 1.5px 1px rgba(0,30,50,.45); } .sec { color: #9fdcff; } .sec::after { background: rgba(128,208,246,.4); }
+.why { color: #ffc4b0; } .bc-why { color: #ffd1a8; } .acc em, .rst ul { color: var(--good); } .acc em.bad { color: var(--bad); } .helps .ico { color: #8ad8ff; fill: #8ad8ff; }
+.pic, .stage, .gal figure > span { border-radius: 6px; box-shadow: 0 0 0 2px #8bd3f5; } .pic-lv, .gal figure > b, .stage .cap, .bc-cnt, .bc-th .bc-time { background: rgba(1,46,72,.88); }
+.evo .new, .two.up > .new { box-shadow: 0 0 0 2.5px #ffc52e, 0 0 14px rgba(255,200,60,.45); } .evo .new .pic-lv, .gal .now > b { background: linear-gradient(#ffc93a, #f5a800); color: #5e3700; } .gal .now > span { box-shadow: 0 0 0 3px #ffc52e; } .gal .far > span { background: linear-gradient(#5f8399, #44677d); }
+.evo-a { border: 0; background: linear-gradient(#0fd0ff, #00a2ea); box-shadow: inset 0 0 0 2px #7be8ff, 0 2px 6px rgba(0,25,42,.6); }
+.progress { background: #02314b; box-shadow: inset 0 0 0 1.5px #5cc0ea; } .progress > span, .house .progress > span { background: linear-gradient(#35b4ff, #0b7fdc); } .progress > b { text-shadow: 0 1px 2px #01243a; }
+.mk-r { box-shadow: inset 0 0 0 1.5px var(--sand-d); } .mk-r.on, .utab.on { background: linear-gradient(#a9e6ff, #7ccdf5); color: #0c4467; box-shadow: 0 0 0 2.5px #ffc52e; } .mk-r.on *, .utab.on b { color: #0c4467; } .utab { border-radius: 6px; box-shadow: inset 0 0 0 1.5px var(--sand-d); } .utab i { background: #03486e; }
+.offer { border-radius: 6px; background: rgba(0,38,62,.42); box-shadow: inset 0 0 0 1.5px var(--sand-d); }
+.td.th { background: linear-gradient(#0a86bd, #0671a3); box-shadow: inset 0 0 0 2px #ffc52e; } .td-p { border-radius: 5px; box-shadow: inset 0 0 0 1.5px #8bd3f5; }
+.seg { border-radius: 6px; background: rgba(0,38,62,.55); box-shadow: inset 0 0 0 1.5px rgba(128,208,246,.45); } .seg button { border-radius: 5px; color: #cfeaf8; } .seg .on { color: #0c4467; background: linear-gradient(#bfeeff, #83d2f8); box-shadow: inset 0 2px 0 #e6faff; }
+.pips i { background: rgba(0,38,62,.55); } .pips .on { background: linear-gradient(#ffd75a, #f5a800); box-shadow: 0 0 0 1px #a86a00; }
+.sw { border: 0; box-shadow: inset 0 0 0 2px #5cc0ea, inset 0 3px 5px rgba(0,0,0,.4); background: #02314b; } .sw.on { background: linear-gradient(#0a9be0, #13c3ff); } .sw i { background: linear-gradient(#fff, #dcd8cc); box-shadow: 0 2px 3px rgba(0,0,0,.4); }
+.rk b { color: #eaf7ff; } .rk .r1, .rk .r2, .rk .r4, .rk .r5 { color: #3a2a10; } .rk .r3, .rk .r6, .rk .r7 { color: #ffe39a; } .ranks .cur { box-shadow: 0 0 0 2.5px #ffc52e; } .acc-a { box-shadow: 0 0 0 2.5px #d8d4c7; } .ph { border-color: rgba(255,255,255,.2); border-top-color: #46dcff; }
+/* menu Construire : même bandeau de pierre, mêmes cartes bleues */
+#shop { background: var(--meb) 0 6px repeat-x, linear-gradient(#0671a3, #05608b 45%, #044a70); border-top: 4px solid #d8d4c7; box-shadow: 0 -1px 0 rgba(60,55,40,.6), inset 0 4px 7px -2px rgba(0,30,50,.6), 0 -8px 26px rgba(0,0,0,.35); }
+.stab { border: 0; border-radius: 6px 6px 0 0; color: #d9f0fc; background: linear-gradient(#0a79ae, #04527b); box-shadow: inset 0 2px 0 rgba(150,220,250,.5), 0 -1px 0 1px rgba(2,49,75,.8); } .stab.on { color: #6f6a5b; text-shadow: 0 1px 0 #f8f5ec; background: linear-gradient(#efebe0, #d8d4c7); box-shadow: inset 0 2.5px 0 #fff, 0 -1px 0 1px rgba(80,74,58,.6); } .stab i { background: #e0201c; box-shadow: none; }
+.shop-wk { border: 0; border-radius: 6px; background: rgba(0,38,62,.85); box-shadow: inset 0 0 0 1.5px #5cc0ea; } #shop .xbtn { border-radius: 6px; background: linear-gradient(#e6e2d6, #c9c5b7); box-shadow: inset 0 2px 0 #f8f5ec, inset 0 -3px 0 #a8a290, 0 0 0 1px rgba(60,55,40,.55); } #shop .xbtn .ico { color: #7d7869; filter: drop-shadow(0 1px 0 #f8f5ec); }
+.bcard { border: 0; border-radius: 6px; background: linear-gradient(#c4efff, #8ed8fa); color: #0c4467; box-shadow: 0 0 0 2px #6fc6ee, 0 4px 9px rgba(0,25,42,.5); } .bcard .bc-role, .bcard .chip, .bcard .bc-time { color: #14557c; } .bcard .bc-th .bc-time { color: #fff; } .bcard .bc-name { color: #0c4467; } .bcard .chip.bad { color: #c42a12; } .bcard .chip.free { color: #1f7a1a; }
+.bc-foot { background: rgba(8,86,130,.16); border-top: 1.5px solid rgba(8,86,130,.25); } .bcard.locked { background: linear-gradient(#2394d2, #1577b3); box-shadow: 0 0 0 2px #2f9ed8, 0 4px 9px rgba(0,25,42,.5); } .bcard.locked .bc-name, .bcard.locked .bc-role, .bcard.locked .chip, .bcard.locked .bc-why { color: #e6f6ff; }
+.sh-ar { border: 0; border-radius: 6px; color: #005a8a; background: linear-gradient(#0fd0ff, #00b2fb); box-shadow: inset 0 0 0 2px #46dcff, inset 0 -4px 0 #0088cf, 0 3px 8px rgba(0,25,42,.6); }
+/* pose d'un bâtiment, boutons ronds */
+#plInfo { border: 0; border-radius: 7px; background: linear-gradient(#0671a3, #045680); box-shadow: 0 0 0 3px #d8d4c7, 0 4px 10px rgba(10,20,5,.45); } #plInfo p { color: #cfeaf8; }
+.round { border: 3px solid #d8d4c7; box-shadow: 0 0 0 1px rgba(60,55,40,.6), inset 0 3px 3px rgba(255,255,255,.35), inset 0 -5px 7px rgba(0,0,0,.22), 0 4px 8px rgba(10,20,5,.45); background: var(--e, var(--e-blue)); }
+/* niveau terminé, cartes pleines */
+.lu-main h2 { color: #fff; } .lu-sec span { color: #9fdcff; } .bcard:not(.locked) .bc-why { color: #9a4a08; } .vp-narrow .panel.win .utab b { font-size: 10.5px; }
+/* bâtiment choisi : quatre coins blancs autour de lui */
+#selbox { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; } #selbox[hidden] { display: none; } #selbox i { position: absolute; width: 23px; height: 16px; background: linear-gradient(#fff, #dfe6ea); clip-path: polygon(0 0, 100% 0, 0 100%); filter: drop-shadow(0 1px 1px rgba(0,20,40,.5)); animation: coins .22s ease-out; }
+#selbox i:nth-child(1) { left: 0; top: 0; } #selbox i:nth-child(2) { right: 0; top: 0; clip-path: polygon(0 0, 100% 0, 100% 100%); } #selbox i:nth-child(3) { left: 0; bottom: 0; clip-path: polygon(0 0, 0 100%, 100% 100%); } #selbox i:nth-child(4) { right: 0; bottom: 0; clip-path: polygon(100% 0, 0 100%, 100% 100%); }
+@keyframes coins { from { opacity: 0; } }
